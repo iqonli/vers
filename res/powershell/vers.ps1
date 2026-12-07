@@ -209,7 +209,8 @@ function Get-VersDateValue($Value) {
     try {
         $h = [int]$m.Groups[4].Value; $mi = [int]$m.Groups[5].Value; $sec = [int]$m.Groups[6].Value
         if ($h -gt 23 -or $mi -gt 59 -or $sec -gt 59) { return $null }
-        $base = [datetime]::ParseExact($m.Groups[1].Value, "yyyy-MM-dd", [Globalization.CultureInfo]::InvariantCulture)
+        $dateText = $m.Groups[1].Value + "-" + $m.Groups[2].Value + "-" + $m.Groups[3].Value
+        $base = [datetime]::ParseExact($dateText, "yyyy-MM-dd", [Globalization.CultureInfo]::InvariantCulture)
         $local = $base.AddHours($h).AddMinutes($mi).AddSeconds($sec)
         $offset = 0
         if ($m.Groups[7].Value -ne "Z") {
