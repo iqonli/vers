@@ -49,17 +49,17 @@ vers_fetch() {
     shift 2
     errors=
     for source in $VERS_SOURCES; do
-        tmp=$(mktemp) || return 1
+        vers_fetch_tmp=$(mktemp) || return 1
         if curl -fsSL --connect-timeout "$VERS_TIMEOUT" --max-time "$VERS_TIMEOUT" \
             -H 'Cache-Control: no-cache' -H 'Accept: application/json, text/plain, */*' \
-            "$source/$path" -o "$tmp" 2>/dev/null && "$validator" "$tmp" "$@"; then
+            "$source/$path" -o "$vers_fetch_tmp" 2>/dev/null && "$validator" "$vers_fetch_tmp" "$@"; then
             VERS_SOURCE=$source
-            cat "$tmp"
-            rm -f "$tmp"
+            cat "$vers_fetch_tmp"
+            rm -f "$vers_fetch_tmp"
             return 0
         fi
         errors="$errors$source: request or validation failed; "
-        rm -f "$tmp"
+        rm -f "$vers_fetch_tmp"
     done
     printf 'all data sources failed: %s\n' "$errors" >&2
     return 1
@@ -247,14 +247,14 @@ vers_check() {
         printf '%s\n' '{"status":"ERROR","error":"invalid local app"}'
         return 1
     }
-    tmp=$(mktemp) || return 1
-    if ! vers_fetch "$app.json" vers_validate_app_file "$app" >"$tmp"; then
-        rm -f "$tmp"
+    vers_check_tmp=$(mktemp) || return 1
+    if ! vers_fetch "$app.json" vers_validate_app_file "$app" >"$vers_check_tmp"; then
+        rm -f "$vers_check_tmp"
         printf '%s\n' '{"status":"ERROR","error":"all data sources failed"}'
         return 1
     fi
-    remote=$(cat "$tmp")
-    rm -f "$tmp"
+    remote=$(cat "$vers_check_tmp")
+    rm -f "$vers_check_tmp"
     compared=$(vers_compare_records "$local_json" "$remote") || {
         printf '%s\n' '{"status":"ERROR","error":"no comparable version field"}'
         return 1
