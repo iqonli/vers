@@ -103,8 +103,14 @@ function Get-VersAppInternal([string]$Id, [string]$RequiredField = $null) {
     } -ValidatorArguments @($Id, $RequiredField)
 }
 
-function Get-VersRawApp([string]$Id) { return (Get-VersAppInternal $Id).Raw }
-function Get-VersApp([string]$Id) { return (Get-VersAppInternal $Id).Value }
+function Get-VersRawApp([string]$Id) {
+    $fetched = Get-VersAppInternal $Id
+    return $fetched.Raw
+}
+function Get-VersApp([string]$Id) {
+    $fetched = Get-VersAppInternal $Id
+    return $fetched.Value
+}
 
 function Get-VersField([string]$Id, [string]$Name) {
     $fetched = Get-VersAppInternal $Id $Name

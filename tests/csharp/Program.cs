@@ -1,10 +1,17 @@
 using IQOnlineStudio.Vers;
+using System.Reflection;
 using Newtonsoft.Json.Linq;
 
 static void Assert(bool value, string message)
 {
     if (!value) throw new Exception("ASSERT: " + message);
 }
+
+var dateMethod = typeof(VersClient).GetMethod("DateValue", BindingFlags.NonPublic | BindingFlags.Static)!;
+var parsedRemoteDate = dateMethod.Invoke(null, new object[] { JValue.CreateString("2026-12-07") });
+var parsedLocalDate = dateMethod.Invoke(null, new object[] { JValue.CreateString("2026-12-07T01:00:00+01:00") });
+Console.WriteLine("Date parser: " + (parsedRemoteDate ?? "null") + " / " + (parsedLocalDate ?? "null"));
+Assert(parsedRemoteDate != null && parsedLocalDate != null && parsedRemoteDate.Equals(parsedLocalDate), "date parser normalization");
 
 var baseUrl = "http://127.0.0.1:8765";
 var client = new VersClient(new[] { baseUrl + "/bad", baseUrl }, 2);
