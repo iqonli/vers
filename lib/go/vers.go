@@ -1,3 +1,28 @@
+/*
+MIT License
+
+Copyright (c) 2026 IQ Online Studio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// by IQ Online Studio, github.com/iqonli/vers
+
 // Package vers provides the libiqonlivers client.
 package vers
 
@@ -18,13 +43,7 @@ import (
 
 const SchemaVersion = 1
 
-var DefaultSources = []string{
-	"https://iqonli.com/vers",
-	"https://iqonlivers.onrender.com",
-	"https://raw.githubusercontent.com/iqonli/vers/main",
-	"https://cdn.jsdelivr.net/gh/iqonli/vers@main",
-	"https://iqonli.github.io/vers",
-}
+var DefaultSources = []string{}
 
 var appChars = "abcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()+,;=@"
 var reserved = map[string]bool{"con": true, "prn": true, "aux": true, "nul": true, "conin$": true, "conout$": true}
@@ -54,17 +73,28 @@ type Result struct {
 }
 
 func NewClient(sources []string, timeout time.Duration) *Client {
-	if len(sources) == 0 {
+	if sources == nil {
 		sources = DefaultSources
 	}
 	if timeout <= 0 {
 		timeout = 5 * time.Second
 	}
+	client := &Client{Timeout: timeout, HTTPClient: &http.Client{Timeout: timeout}}
+	client.SetSources(sources)
+	return client
+}
+
+func (c *Client) SetSources(sources []string) {
 	clean := make([]string, 0, len(sources))
-	for _, s := range sources {
-		clean = append(clean, strings.TrimRight(s, "/"))
+	for _, source := range sources {
+		clean = append(clean, strings.TrimRight(source, "/"))
 	}
-	return &Client{Sources: clean, Timeout: timeout, HTTPClient: &http.Client{Timeout: timeout}}
+	c.Sources = clean
+}
+
+func (c *Client) AddSources(sources []string) {
+	combined := append([]string{}, c.Sources...)
+	c.SetSources(append(combined, sources...))
 }
 
 func ValidApp(app string) bool {
@@ -155,6 +185,9 @@ func (c *Client) request(rawURL string) (string, error) {
 }
 
 func (c *Client) fetch(path string, validate func(string) (interface{}, error)) (string, interface{}, string, error) {
+	if len(c.Sources) == 0 {
+		return "", nil, "", errors.New("no data sources configured")
+	}
 	var failures []string
 	for _, source := range c.Sources {
 		raw, err := c.request(source + "/" + strings.TrimLeft(path, "/"))

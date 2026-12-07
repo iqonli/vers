@@ -1,3 +1,28 @@
+/*
+MIT License
+
+Copyright (c) 2026 IQ Online Studio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// by IQ Online Studio, github.com/iqonli/vers
+
 #pragma once
 // libiqonlivers - C++11 single-header client.
 // Dependencies: libcurl and nlohmann/json.
@@ -21,13 +46,7 @@ namespace iqonli { namespace vers {
 using json = nlohmann::json;
 
 static const int schema_version = 1;
-static const std::vector<std::string> default_sources = {
-    "https://iqonli.com/vers",
-    "https://iqonlivers.onrender.com",
-    "https://raw.githubusercontent.com/iqonli/vers/main",
-    "https://cdn.jsdelivr.net/gh/iqonli/vers@main",
-    "https://iqonli.github.io/vers"
-};
+static const std::vector<std::string> default_sources = {};
 
 struct Result {
     std::string status;
@@ -92,10 +111,21 @@ inline std::string url_escape(const std::string& value) {
 class Client {
 public:
     explicit Client(const std::vector<std::string>& sources = default_sources, long timeout_ms = 5000)
-        : sources_(sources), timeout_ms_(timeout_ms > 0 ? timeout_ms : 5000) {
+        : timeout_ms_(timeout_ms > 0 ? timeout_ms : 5000) {
         static const int initialized = curl_global_init(CURL_GLOBAL_DEFAULT);
         if (initialized != CURLE_OK) throw std::runtime_error("curl global initialization failed");
+        setSources(sources);
+    }
+
+    void setSources(const std::vector<std::string>& sources) {
+        sources_ = sources;
         for (std::string& source : sources_) while (!source.empty() && source.back() == '/') source.pop_back();
+    }
+
+    void addSources(const std::vector<std::string>& sources) {
+        std::vector<std::string> combined = sources_;
+        combined.insert(combined.end(), sources.begin(), sources.end());
+        setSources(combined);
     }
 
     std::string getRawApp(const std::string& app) const {
@@ -191,6 +221,7 @@ private:
 
     template<class Validator>
     FetchResult fetch(const std::string& path, Validator validator) const {
+        if (sources_.empty()) throw std::runtime_error("no data sources configured");
         std::ostringstream errors;
         for (const std::string& source : sources_) {
             try {

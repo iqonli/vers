@@ -1,3 +1,28 @@
+/*
+MIT License
+
+Copyright (c) 2026 IQ Online Studio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// by IQ Online Studio, github.com/iqonli/vers
+
 import iqonli.vers.VersClient
 import iqonli.vers.VersKotlinClient
 
@@ -28,6 +53,15 @@ fun main() {
     result = javaClient.check("""{"schemaVer":1,"app":"demo","verCode":-1,"verDate":"2026-12-07T01:00:00+01:00"}""")
     check(result.status == "SAME" && result.comparedBy == "verDate")
 
+    val configured = VersKotlinClient()
+    check(configured.check("""{"schemaVer":1,"app":"demo","verCode":1}""").status == "ERROR")
+    val values = mutableListOf("$base/bad/")
+    configured.setSources(values); values.clear()
+    configured.addSources(listOf("$base/"))
+    configured.addSources(emptyList())
+    check(configured.getApp("demo").get("verCode").asInt == 2)
+    configured.setSources(emptyList())
+    check(runCatching { configured.getApp("demo") }.exceptionOrNull()?.message == "no data sources configured")
     val kotlinClient = VersKotlinClient(sources, 2000)
     check(kotlinClient.getApp("demo").get("app").asString == "demo")
     check(kotlinClient.getFieldText("demo", "note") == "plain text; not JSON\n")

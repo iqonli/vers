@@ -1,6 +1,6 @@
 # libiqonlivers 开发者标准
 
-MIT 许可证。各语言实现位于 `res/`，只负责查询和比较；本地版本由调用者提供。
+MIT 许可证。各语言实现位于 `lib/`，只负责查询和比较；本地版本由调用者提供。
 
 ## 数据格式
 
@@ -53,13 +53,20 @@ JSON 为 UTF-8。存在的字段生成同名 TXT；缺失字段返回 404。字�
 
 ## 请求与切换源
 
-默认源依次为：
+默认源列表为空；调用者必须配置源。未配置时读取失败，`check` 返回 `ERROR`，不发起网络请求。
 
-1. `https://iqonli.com/vers`
-2. `https://iqonlivers.onrender.com`
-3. `https://raw.githubusercontent.com/iqonli/vers/main`
-4. `https://cdn.jsdelivr.net/gh/iqonli/vers@main`
-5. `https://iqonli.github.io/vers`
+构造参数中的源列表完全替换默认列表；追加和替换均保留传入顺序，移除 URL 尾随 `/`，不去重。替换为空列表可清空配置；追加空列表不改变配置。
+
+| 实现 | 完全替换 | 追加 |
+|---|---|---|
+| C++ / Java / Kotlin / JavaScript / Dart | `setSources(list)` | `addSources(list)` |
+| C# / Go | `SetSources(list)` | `AddSources(list)` |
+| Python | `set_sources(list)` | `add_sources(list)` |
+| PowerShell | `Set-VersSources -Values list` | `Add-VersSources -Values list` |
+| CMD | `-Sources URL` | `-AddSources URL`（接在替换列表之后） |
+| POSIX Shell | `vers_set_sources URL...` | `vers_add_sources URL...` |
+
+PowerShell/CMD 也接受启动参数 `-Sources`、`-AddSources`。Shell 可在加载库前设置 `VERS_SOURCES`（以空格分隔）。仓库的真实版本数据位于 `a/`，不会自动加入客户端源列表。
 
 可自定义源与超时。按顺序串行请求，每源默认 5 秒，跟随重定向，只接受 2xx，发送 `Cache-Control: no-cache`，不缓存结果。浏览器部署须允许 CORS。
 
@@ -93,6 +100,6 @@ JSON 为 UTF-8。存在的字段生成同名 TXT；缺失字段返回 404。字�
 | Kotlin | 调用 Java 核心，依赖同上 |
 | Go | Go 1.20+；标准库 |
 | PowerShell / CMD | Windows PowerShell 5.1+；CMD 调用相邻 PowerShell 实现 |
-| POSIX Shell | curl、jq、awk、GNU date；`. res/shell/vers.sh` 后调用 `vers_*` 函数 |
+| POSIX Shell | curl、jq、awk、GNU date；`. lib/shell/vers.sh` 后调用 `vers_*` 函数 |
 
 各语言 CI 运行本地 HTTP 集成测试及共用的 `tests/conformance.json` 比较用例；测试代码不进入库实现。

@@ -1,3 +1,28 @@
+/*
+MIT License
+
+Copyright (c) 2026 IQ Online Studio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// by IQ Online Studio, github.com/iqonli/vers
+
 package iqonli.vers;
 
 import com.google.gson.*;
@@ -14,13 +39,7 @@ import java.util.*;
 
 public final class VersClient {
     public static final int SCHEMA_VERSION = 1;
-    public static final List<String> DEFAULT_SOURCES = Collections.unmodifiableList(Arrays.asList(
-        "https://iqonli.com/vers",
-        "https://iqonlivers.onrender.com",
-        "https://raw.githubusercontent.com/iqonli/vers/main",
-        "https://cdn.jsdelivr.net/gh/iqonli/vers@main",
-        "https://iqonli.github.io/vers"
-    ));
+    public static final List<String> DEFAULT_SOURCES = Collections.emptyList();
 
     public static final class Result {
         public final String status, comparedBy, source, error;
@@ -37,15 +56,25 @@ public final class VersClient {
         Fetched(String raw, T value, String source) { this.raw = raw; this.value = value; this.source = source; }
     }
 
-    private final List<String> sources;
+    private List<String> sources;
     private final int timeoutMillis;
 
     public VersClient() { this(null, 5000); }
     public VersClient(List<String> sources, int timeoutMillis) {
-        List<String> selected = sources == null || sources.isEmpty() ? DEFAULT_SOURCES : sources;
-        this.sources = new ArrayList<String>();
-        for (String s : selected) this.sources.add(s.replaceAll("/+$", ""));
+        setSources(sources == null ? DEFAULT_SOURCES : sources);
         this.timeoutMillis = timeoutMillis > 0 ? timeoutMillis : 5000;
+    }
+
+    public void setSources(List<String> sources) {
+        List<String> clean = new ArrayList<String>();
+        for (String source : sources) clean.add(source.replaceAll("/+$", ""));
+        this.sources = clean;
+    }
+
+    public void addSources(List<String> sources) {
+        List<String> combined = new ArrayList<String>(this.sources);
+        combined.addAll(sources);
+        setSources(combined);
     }
 
     public static boolean validApp(String app) {
@@ -118,6 +147,7 @@ public final class VersClient {
     }
 
     private <T> Fetched<T> fetch(String path, Validator<T> validator) throws Exception {
+        if (sources.isEmpty()) throw new IllegalStateException("no data sources configured");
         List<String> errors = new ArrayList<String>();
         for (String source : sources) {
             try {

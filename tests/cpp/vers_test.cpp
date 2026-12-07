@@ -1,4 +1,29 @@
-#include "../../res/cpp/vers.hpp"
+/*
+MIT License
+
+Copyright (c) 2026 IQ Online Studio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// by IQ Online Studio, github.com/iqonli/vers
+
+#include "../../lib/cpp/vers.hpp"
 #include <cassert>
 #include <iostream>
 
@@ -9,6 +34,17 @@ int main() {
     assert(!valid_app("../demo"));
 
     const std::string base = "http://127.0.0.1:8765";
+    Client configured;
+    assert(configured.check(R"({"schemaVer":1,"app":"demo","verCode":1})").status == "ERROR");
+    std::vector<std::string> values = {base + "/bad/"};
+    configured.setSources(values); values.clear();
+    configured.addSources({base + "/"});
+    configured.addSources({});
+    assert(configured.getApp("demo")["verCode"] == 2);
+    configured.setSources({});
+    bool empty_failed = false;
+    try { configured.getApp("demo"); } catch (const std::exception& e) { empty_failed = std::string(e.what()) == "no data sources configured"; }
+    assert(empty_failed);
     Client client({base + "/bad", base}, 2000);
     const std::string raw = client.getRawApp("demo");
     assert(raw.find("\"schemaVer\":1") != std::string::npos);

@@ -1,3 +1,28 @@
+/*
+MIT License
+
+Copyright (c) 2026 IQ Online Studio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// by IQ Online Studio, github.com/iqonli/vers
+
 library libiqonlivers;
 
 import 'dart:async';
@@ -5,13 +30,7 @@ import 'dart:convert';
 import 'package:http/http.dart' as http;
 
 const int schemaVersion = 1;
-const List<String> defaultSources = [
-  'https://iqonli.com/vers',
-  'https://iqonlivers.onrender.com',
-  'https://raw.githubusercontent.com/iqonli/vers/main',
-  'https://cdn.jsdelivr.net/gh/iqonli/vers@main',
-  'https://iqonli.github.io/vers',
-];
+const List<String> defaultSources = [];
 
 class VersException implements Exception {
   final String message;
@@ -186,6 +205,15 @@ class VersClient {
             .toList(),
        _http = client ?? http.Client();
 
+  void setSources(List<String> values) {
+    final clean = values.map((s) => s.replaceFirst(RegExp(r'/+$'), '')).toList();
+    sources..clear()..addAll(clean);
+  }
+
+  void addSources(List<String> values) {
+    setSources([...sources, ...values]);
+  }
+
   Future<String> _request(String address) async {
     final response = await _http.get(
       Uri.parse(address),
@@ -201,6 +229,7 @@ class VersClient {
   }
 
   Future<T> _fetch<T>(String path, T Function(String raw) validator) async {
+    if (sources.isEmpty) throw VersException('no data sources configured');
     final errors = <String>[];
     for (final source in sources) {
       try {
@@ -226,6 +255,7 @@ class VersClient {
 
   Future<_FetchedApp> _fetchAppWithSource(String app) async {
     if (!validApp(app)) throw VersException('invalid app identifier');
+    if (sources.isEmpty) throw VersException('no data sources configured');
     final errors = <String>[];
     for (final source in sources) {
       try {

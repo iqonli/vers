@@ -1,6 +1,31 @@
+/*
+MIT License
+
+Copyright (c) 2026 IQ Online Studio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// by IQ Online Studio, github.com/iqonli/vers
+
 const assert = require("node:assert/strict");
 const http = require("node:http");
-const { VersClient, validApp } = require("../../res/javascript/vers.js");
+const { VersClient, validApp } = require("../../lib/javascript/vers.js");
 
 const ids = require("../identifiers.json");
 for (const value of ids.valid) assert.equal(validApp(value),true,value);
@@ -9,7 +34,7 @@ const cases = require("../conformance.json");
 const transport = require("../transport.json");
 assert.equal(globalThis.Vers, undefined, "CommonJS import must not create a global");
 const browser = require("node:vm").createContext({});
-require("node:vm").runInContext(require("node:fs").readFileSync("res/javascript/vers.js", "utf8"), browser);
+require("node:vm").runInContext(require("node:fs").readFileSync("lib/javascript/vers.js", "utf8"), browser);
 assert.equal(typeof browser.Vers.VersClient, "function", "browser entry point");
 const remote = {
   schemaVer: 1, app: "demo", name: "Demo App", verCode: 2,
@@ -52,6 +77,18 @@ const server = http.createServer((req,res) => {
   await new Promise(resolve => server.listen(8765, "127.0.0.1", resolve));
   try {
     const base = "http://127.0.0.1:8765";
+    const configured = new VersClient();
+    assert.equal((await configured.check({schemaVer:1,app:'demo',verCode:1})).status,'ERROR');
+    const values = [base+'/bad/'];
+    configured.setSources(values); values.length = 0;
+    configured.addSources([base+'/']);
+    assert.deepEqual(configured.sources,[base+'/bad',base]);
+    assert.deepEqual(await configured.getApp('demo'),remote);
+    configured.addSources([]);
+    assert.equal(configured.sources.length,2);
+    configured.setSources([]);
+    await assert.rejects(configured.getApp('demo'),/no data sources configured/);
+    assert.deepEqual(new VersClient().sources,[]);
     const client = new VersClient({sources:[base+"/bad",base],timeout:2000});
     assert.equal(validApp("demo.app_1"), true);
     for (const app of ["", ".", "..", "Demo", "demo/", "con", "com1", "name."]) assert.equal(validApp(app), false);

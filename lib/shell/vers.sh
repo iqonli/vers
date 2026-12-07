@@ -1,10 +1,48 @@
 #!/bin/sh
+# MIT License
+#
+# Copyright (c) 2026 IQ Online Studio
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+# by IQ Online Studio, github.com/iqonli/vers
+
 # libiqonlivers POSIX Shell client. Requires curl, jq, awk and GNU date.
 # Source this file to use the vers_* functions.
 
-if [ -z "${VERS_SOURCES:-}" ]; then
-    VERS_SOURCES="https://iqonli.com/vers https://iqonlivers.onrender.com https://raw.githubusercontent.com/iqonli/vers/main https://cdn.jsdelivr.net/gh/iqonli/vers@main https://iqonli.github.io/vers"
-fi
+: "${VERS_SOURCES:=}"
+
+vers_clean_sources() (
+    separator=
+    for url in "$@"; do
+        while [ "${url%/}" != "$url" ]; do url=${url%/}; done
+        printf '%s%s' "$separator" "$url"
+        separator=' '
+    done
+)
+
+vers_set_sources() { VERS_SOURCES=$(vers_clean_sources "$@"); }
+
+vers_add_sources() {
+    vers_new_sources=$(vers_clean_sources "$@")
+    if [ -n "$vers_new_sources" ]; then VERS_SOURCES="${VERS_SOURCES:+$VERS_SOURCES }$vers_new_sources"; fi
+}
+
 if [ -z "${VERS_TIMEOUT:-}" ]; then VERS_TIMEOUT=5; fi
 
 vers_valid_app() {
@@ -47,11 +85,17 @@ vers_validate_all_file() {
 vers_accept_file() { test -f "$1"; }
 
 vers_fetch() {
+    [ -n "$VERS_SOURCES" ] || {
+        errors='no data sources configured'
+        echo "$errors" >&2
+        return 1
+    }
     path=$1
     validator=$2
     shift 2
     errors=
     for source in $VERS_SOURCES; do
+        while [ "${source%/}" != "$source" ]; do source=${source%/}; done
         vers_fetch_tmp=$(mktemp) || return 1
         if vers_http_status=$(curl -sSL --write-out '%{http_code}' --connect-timeout "$VERS_TIMEOUT" --max-time "$VERS_TIMEOUT" \
             -H 'Cache-Control: no-cache' -H 'Accept: application/json, text/plain, */*' \

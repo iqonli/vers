@@ -1,3 +1,26 @@
+# MIT License
+#
+# Copyright (c) 2026 IQ Online Studio
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+# by IQ Online Studio, github.com/iqonli/vers
+
 """libiqonlivers: dependency-free Python client."""
 import datetime as _dt
 import json as _json
@@ -5,13 +28,7 @@ import re as _re
 import urllib.parse as _up
 import urllib.request as _ur
 
-DEFAULT_SOURCES = (
-    "https://iqonli.com/vers",
-    "https://iqonlivers.onrender.com",
-    "https://raw.githubusercontent.com/iqonli/vers/main",
-    "https://cdn.jsdelivr.net/gh/iqonli/vers@main",
-    "https://iqonli.github.io/vers",
-)
+DEFAULT_SOURCES = ()
 SCHEMA_VERSION = 1
 _ALLOWED_APP = set("abcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()+,;=@")
 _RESERVED = {"con", "prn", "aux", "nul", "conin$", "conout$"}
@@ -150,8 +167,14 @@ def compare_versions(local, remote):
 
 class VersClient:
     def __init__(self, sources=None, timeout=5):
-        self.sources = tuple(s.rstrip("/") for s in (sources or DEFAULT_SOURCES))
+        self.set_sources(DEFAULT_SOURCES if sources is None else sources)
         self.timeout = timeout
+
+    def set_sources(self, sources):
+        self.sources = tuple(s.rstrip("/") for s in sources)
+
+    def add_sources(self, sources):
+        self.set_sources(self.sources + tuple(sources))
 
     def _request(self, url):
         request = _ur.Request(url, headers={
@@ -166,6 +189,8 @@ class VersClient:
             return response.read().decode("utf-8")
 
     def _fetch(self, path, validator):
+        if not self.sources:
+            raise VersError("no data sources configured")
         errors = []
         for source in self.sources:
             try:

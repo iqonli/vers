@@ -1,3 +1,28 @@
+/*
+MIT License
+
+Copyright (c) 2026 IQ Online Studio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// by IQ Online Studio, github.com/iqonli/vers
+
 // libiqonlivers - .NET Framework 4.5+ / modern .NET
 // Dependency: Newtonsoft.Json. Add a reference to System.Net.Http.
 
@@ -26,24 +51,28 @@ namespace IQOnlineStudio.Vers
 
     public sealed class VersClient
     {
-        public static readonly string[] DefaultSources = {
-            "https://iqonli.com/vers",
-            "https://iqonlivers.onrender.com",
-            "https://raw.githubusercontent.com/iqonli/vers/main",
-            "https://cdn.jsdelivr.net/gh/iqonli/vers@main",
-            "https://iqonli.github.io/vers"
-        };
+        public static readonly string[] DefaultSources = {};
 
         private static readonly HttpClient Http = new HttpClient();
-        private readonly string[] sources;
+        private string[] sources;
         private readonly TimeSpan timeout;
         private const int SchemaVersion = 1;
         private const string AppChars = "abcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()+,;=@";
 
         public VersClient(IEnumerable<string> dataSources = null, int timeoutSeconds = 5)
         {
-            sources = (dataSources ?? DefaultSources).Select(s => s.TrimEnd('/')).ToArray();
+            SetSources(dataSources ?? DefaultSources);
             timeout = TimeSpan.FromSeconds(timeoutSeconds > 0 ? timeoutSeconds : 5);
+        }
+
+        public void SetSources(IEnumerable<string> dataSources)
+        {
+            sources = dataSources.Select(s => s.TrimEnd('/')).ToArray();
+        }
+
+        public void AddSources(IEnumerable<string> dataSources)
+        {
+            SetSources(sources.Concat(dataSources));
         }
 
         public static bool ValidApp(string app)
@@ -115,6 +144,7 @@ namespace IQOnlineStudio.Vers
 
         private T Fetch<T>(string path, Func<string, T> validator, out string usedSource)
         {
+            if (sources.Length == 0) throw new Exception("no data sources configured");
             List<string> errors = new List<string>();
             foreach (string source in sources)
             {

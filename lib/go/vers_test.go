@@ -1,3 +1,28 @@
+/*
+MIT License
+
+Copyright (c) 2026 IQ Online Studio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// by IQ Online Studio, github.com/iqonli/vers
+
 package vers
 
 import (
@@ -216,5 +241,35 @@ func TestSharedIdentifiers(t *testing.T) {
 		if ValidApp(id) {
 			t.Errorf("invalid id %q", id)
 		}
+	}
+}
+
+func TestSourceConfiguration(t *testing.T) {
+	c := NewClient(nil, time.Second)
+	if len(c.Sources) != 0 {
+		t.Fatal("defaults must be empty")
+	}
+	if c.Check(`{"schemaVer":1,"app":"demo","verCode":1}`).Status != "ERROR" {
+		t.Fatal("empty source check")
+	}
+	server := testServer()
+	defer server.Close()
+	values := []string{server.URL + "/bad/"}
+	c.SetSources(values)
+	values[0] = "modified"
+	c.AddSources([]string{server.URL + "/"})
+	c.AddSources(nil)
+	if !reflect.DeepEqual(c.Sources, []string{server.URL + "/bad", server.URL}) {
+		t.Fatal(c.Sources)
+	}
+	if _, err := c.GetApp("demo"); err != nil {
+		t.Fatal(err)
+	}
+	c.SetSources([]string{})
+	if _, err := c.GetApp("demo"); err == nil || err.Error() != "no data sources configured" {
+		t.Fatal(err)
+	}
+	if len(NewClient(nil, time.Second).Sources) != 0 {
+		t.Fatal("client state leaked")
 	}
 }

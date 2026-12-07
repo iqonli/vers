@@ -1,9 +1,32 @@
+# MIT License
+#
+# Copyright (c) 2026 IQ Online Studio
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+# by IQ Online Studio, github.com/iqonli/vers
+
 import json
 import os
 import sys
 import unittest
 
-sys.path.insert(0, os.path.abspath("res/python"))
+sys.path.insert(0, os.path.abspath("lib/python"))
 from vers import VersClient, VersError, valid_app
 
 BASE = os.environ.get("VERS_TEST_URL", "http://127.0.0.1:8765")
@@ -15,6 +38,26 @@ REMOTE = {
 }
 
 class VersTests(unittest.TestCase):
+    def test_sources(self):
+        from unittest.mock import patch
+        c = VersClient()
+        with patch.object(c, '_request') as request:
+            self.assertEqual(c.check({'schemaVer':1, 'app':'demo', 'verCode':1})['status'], 'ERROR')
+            request.assert_not_called()
+        values = [BASE + '/bad/']
+        c.set_sources(values)
+        values.clear()
+        self.assertEqual(c.sources, (BASE+'/bad',))
+        c.add_sources([BASE+'/'])
+        self.assertEqual(c.sources, (BASE+'/bad',BASE))
+        self.assertEqual(c.get_app('demo'), REMOTE)
+        c.add_sources([])
+        self.assertEqual(len(c.sources),2)
+        c.set_sources([])
+        with self.assertRaisesRegex(VersError, 'no data sources configured'):
+            c.get_app('demo')
+        self.assertEqual(VersClient().sources, ())
+
     def test_identifier_validation(self):
         self.assertTrue(valid_app("demo.app_1"))
         for value in ("", ".", "..", "Demo", "demo/", "con", "com1", "name."):

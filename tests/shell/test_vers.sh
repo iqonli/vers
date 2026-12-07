@@ -1,6 +1,29 @@
 #!/bin/sh
+# MIT License
+#
+# Copyright (c) 2026 IQ Online Studio
+#
+# Permission is hereby granted, free of charge, to any person obtaining a copy
+# of this software and associated documentation files (the "Software"), to deal
+# in the Software without restriction, including without limitation the rights
+# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+# copies of the Software, and to permit persons to whom the Software is
+# furnished to do so, subject to the following conditions:
+#
+# The above copyright notice and this permission notice shall be included in all
+# copies or substantial portions of the Software.
+#
+# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+# SOFTWARE.
+# by IQ Online Studio, github.com/iqonli/vers
+
 set -eu
-. ./res/shell/vers.sh
+. ./lib/shell/vers.sh
 base=http://127.0.0.1:8765
 VERS_SOURCES="$base/bad $base"
 export VERS_SOURCES
@@ -67,3 +90,16 @@ jq -c 'to_entries[] | .key as $kind | .value[] | {kind:$kind,value:.}' tests/ide
     assert "$got" "$kind" "identifier $row"
 done
 echo "POSIX Shell identifiers: PASS"
+
+vers_set_sources
+assert "$VERS_SOURCES" "" "empty sources"
+result=$(vers_check '{"schemaVer":1,"app":"demo","verCode":1}') || true
+assert "$(printf '%s' "$result" | jq -r .status)" ERROR "empty check"
+vers_set_sources "$base/bad/"
+vers_add_sources "$base/"
+vers_add_sources
+assert "$VERS_SOURCES" "$base/bad $base" "append order"
+assert "$(vers_get_app demo | jq -r .verCode)" 2 "append/fallback"
+vers_set_sources
+if vers_get_app demo >/dev/null 2>&1; then echo 'empty configuration succeeded' >&2; exit 1; fi
+echo "POSIX Shell source configuration: PASS"

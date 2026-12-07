@@ -1,3 +1,28 @@
+/*
+MIT License
+
+Copyright (c) 2026 IQ Online Studio
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+*/
+// by IQ Online Studio, github.com/iqonli/vers
+
 using IQOnlineStudio.Vers;
 using Newtonsoft.Json.Linq;
 using Newtonsoft.Json;
@@ -14,6 +39,17 @@ static void Assert(bool value, string message)
 }
 
 var baseUrl = "http://127.0.0.1:8765";
+var configured = new VersClient();
+Assert(configured.Check("{\"schemaVer\":1,\"app\":\"demo\",\"verCode\":1}").Status == "ERROR", "empty defaults");
+var values = new List<string> { baseUrl+"/bad/" };
+configured.SetSources(values); values.Clear();
+configured.AddSources(new[] { baseUrl+"/" });
+configured.AddSources(Array.Empty<string>());
+Assert((int)configured.GetApp("demo")["verCode"]! == 2, "append/fallback");
+configured.SetSources(Array.Empty<string>());
+bool emptyFailed = false;
+try { configured.GetApp("demo"); } catch (Exception e) { emptyFailed = e.Message == "no data sources configured"; }
+Assert(emptyFailed,"clear sources");
 var client = new VersClient(new[] { baseUrl + "/bad", baseUrl }, 2);
 Assert(VersClient.ValidApp("demo.app_1"), "valid app");
 foreach (var bad in new[] { "", ".", "..", "Demo", "demo/", "con", "com1", "name." })
