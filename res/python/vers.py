@@ -204,6 +204,8 @@ class VersClient:
         return self._fetch("vers.json", lambda raw: _validate_all(_json.loads(raw)))[1]
 
     def check(self, local_json):
+        source = None
+        remote = None
         try:
             local = _json.loads(local_json) if isinstance(local_json, str) else local_json
             _validate_app(local)
@@ -212,7 +214,7 @@ class VersClient:
             status = "UPDATE" if result > 0 else "OLDER" if result < 0 else "SAME"
             return {"status": status, "comparedBy": field, "source": source, "remote": remote, "error": None}
         except Exception as exc:
-            return {"status": "ERROR", "comparedBy": None, "source": None, "remote": None, "error": str(exc)}
+            return {"status": "ERROR", "comparedBy": None, "source": source, "remote": remote, "error": str(exc)}
 
 
 __all__ = ["VersClient", "VersError", "DEFAULT_SOURCES", "valid_app", "compare_versions"]

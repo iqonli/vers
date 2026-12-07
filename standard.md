@@ -15,12 +15,12 @@ libiqonlivers 是 IQ Online Studio 的通用版本查询库，采用 MIT License
 | res/python | 标准 Python 3 | 无第三方依赖 |
 | res/javascript | 浏览器、Node.js 18+ | 无第三方依赖 |
 | res/dart | Flutter Dart（移动端、桌面端、Web） | package:http |
-| res/java | Java 8+、Android Java | Gson |
+| res/java | Java 8+；Android API 26+ 或启用 core library desugaring | Gson |
 | res/kotlin | Kotlin、Android Studio | 调用 res/java 的 Java 核心 |
 | res/go | Go 1.20+ | 无第三方依赖 |
 | res/powershell | Windows PowerShell 5.1+ | 系统组件 |
 | res/cmd | Windows CMD | 调用 PowerShell 5.1+ |
-| res/shell | Linux、Termux POSIX Shell | curl、jq |
+| res/shell | Linux、Termux POSIX Shell | curl、jq、awk、GNU date |
 
 C99 不在支持范围内。
 
@@ -113,7 +113,7 @@ abcdefghijklmnopqrstuvwxyz
 | getAll() | 获取并解析合并 JSON |
 | check(localJson) | 获取远端 App JSON 并比较版本 |
 
-getRawApp/getApp/getField/getFieldText 使用 /{app}.json 或 /{app}/{field}.txt。getRawAll/getAll 使用 /vers.json。check 接受本地单 App JSON 字符串或已解析对象。
+getRawApp/getApp/getField/getFieldText 使用 /{app}.json 或 /{app}/{field}.txt。getRawAll/getAll 使用 /vers.json。check 统一接受本地单 App JSON 字符串。C++ 另提供 nlohmann::json 重载；Python 和 JavaScript 也接受已解析对象。
 
 getField 返回字符串、数字、布尔值、数组、对象或 null；字段不存在时按当前源失败处理并尝试下一个数据源。getFieldText 返回原始文本，空文本是有效结果。
 
@@ -235,3 +235,10 @@ Go：标准库。
 PowerShell：系统自带 HTTP 与 JSON 命令。  
 CMD：调用 PowerShell。  
 POSIX Shell：curl、jq。
+
+
+## 14. 自动化验证
+
+.github/workflows/ 为各语言分别配置 GitHub Actions，支持 push、pull_request 和手动 workflow_dispatch。C++、C#、Python、JavaScript、Dart、Java/Kotlin、Go、PowerShell、CMD 和 POSIX Shell 均有独立验证工作流。
+
+tests/ 使用本地 HTTP fixture，不依赖正式数据站点。测试覆盖数据源故障切换、原始 JSON、字段 JSON、字段 TXT（含零字节文本）、合并数据库、App 标识校验、版本字段优先级、版本比较方向、分隔符顺序、时区换算和不可比较状态。CI 负责实际编译/运行，不以静态检查代替可执行测试。

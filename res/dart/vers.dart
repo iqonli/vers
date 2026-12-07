@@ -21,10 +21,10 @@ class VersException implements Exception {
 }
 
 bool validApp(String app) {
-  const allowed = r"abcdefghijklmnopqrstuvwxyz0123456789-._~!const allowed = "abcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()+,;=@";'()+,;=@";
+  const allowed = r"abcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()+,;=@";
   if (app.isEmpty || app == '.' || app == '..' || app.endsWith('.')) return false;
   if (app.runes.any((r) => r > 127 || !allowed.contains(String.fromCharCode(r)))) return false;
-  const reserved = {'con', 'prn', 'aux', 'nul', r'conin
+  const reserved = {'con', 'prn', 'aux', 'nul', r'conin$', r'conout$'};
   final base = app.split('.').first;
   if (reserved.contains(base)) return false;
   for (var i = 1; i <= 9; i++) {

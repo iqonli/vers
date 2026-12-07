@@ -2,8 +2,10 @@
 # libiqonlivers POSIX Shell client. Requires curl, jq, awk and GNU date.
 # Source this file to use the vers_* functions.
 
-VERS_SOURCES=\${VERS_SOURCES:-"https://iqonli.com/vers https://iqonlivers.onrender.com https://raw.githubusercontent.com/iqonli/vers/main https://cdn.jsdelivr.net/gh/iqonli/vers@main https://iqonli.github.io/vers"}
-VERS_TIMEOUT=\${VERS_TIMEOUT:-5}
+if [ -z "$(printenv VERS_SOURCES 2>/dev/null || true)" ]; then
+    VERS_SOURCES="https://iqonli.com/vers https://iqonlivers.onrender.com https://raw.githubusercontent.com/iqonli/vers/main https://cdn.jsdelivr.net/gh/iqonli/vers@main https://iqonli.github.io/vers"
+fi
+if [ -z "$(printenv VERS_TIMEOUT 2>/dev/null || true)" ]; then VERS_TIMEOUT=5; fi
 
 vers_valid_app() {
     awk -v app="$1" 'BEGIN {
@@ -30,14 +32,14 @@ vers_validate_all_file() {
     jq -e '
         def validapp:
             type == "string" and
-            test("^[a-z0-9._~!$&\047()+,;=@-]+$") and
+            test("^[a-z0-9._~!$&\u0027()+,;=@-]+$") and
             . != "." and . != ".." and (endswith(".") | not) and
             (split(".")[0] as $b |
                 (["con","prn","aux","nul","conin$","conout$"] + [range(1;10)|"com"+tostring] + [range(1;10)|"lpt"+tostring] | index($b) == null));
         type == "object" and
         (.schemaVer | type == "number") and .schemaVer == 1 and
         (.apps | type == "object") and
-        (.apps | to_entries | all(.[]; (.key | validapp) and (.value | type == "object") and .value.app == .key))
+        (.apps | to_entries | all(.[]; (.key | validapp) and (.value | type == "object") and (.value.app | type == "string") and .value.app == .key))
     ' "$1" >/dev/null
 }
 
@@ -116,12 +118,11 @@ vers_version_compare() {
     a=$1
     b=$2
     if ! printf '%s' "$a$b" | LC_ALL=C grep -Eq '^[0-9.+_-]*$'; then
-        cmp=$(jq -nr --arg a "$a" --arg b "$b" '
+        jq -nr --arg a "$a" --arg b "$b" '
             ($a | explode) as $aa | ($b | explode) as $bb |
             if $aa == $bb then 0 elif $aa > $bb then -1 else 1 end
-        ') || return 2
-        printf '%s\n' "$cmp"
-        return 0
+        '
+        return $?
     fi
     awk -v a="$a" -v b="$b" 'BEGIN {
         oa=""; ob=""

@@ -28,7 +28,7 @@ Assert(result.Status == "OLDER", "older");
 result = client.Check("""{"schemaVer":1,"app":"demo","verCode":-1,"verDate":"invalid","verName":"1.2+3-4_5","verFull":"1.9.0_1"}""");
 Assert(result.Status == "UPDATE" && result.ComparedBy == "verFull", "separator-order fallback");
 result = client.Check("""{"schemaVer":1,"app":"demo","verCode":-1,"verDate":"2026-12-07T01:00:00+01:00"}""");
-Assert(result.Status == "SAME" && result.ComparedBy == "verDate", "date offset");
+Assert(result.Status == "SAME" && result.ComparedBy == "verDate", "date offset: " + result.Status + "/" + result.ComparedBy + "/" + result.Error);
 result = client.Check("""{"schemaVer":1,"app":"demo"}""");
 Assert(result.Status == "ERROR" && result.Source == baseUrl, "incomparable");
 Console.WriteLine("C# client: PASS");

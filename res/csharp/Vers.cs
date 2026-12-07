@@ -230,26 +230,17 @@ namespace IQOnlineStudio.Vers
         {
             if (token == null || token.Type != JTokenType.String) return null;
             string s = token.Value<string>();
-            DateTime date;
-            if (DateTime.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
-                return new DateTimeOffset(DateTime.SpecifyKind(date, DateTimeKind.Utc));
-            Match m = Regex.Match(s, @"^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|([+-])(\d{2}):(\d{2}))$");
-            if (!m.Success) return null;
-            int h = Int32.Parse(m.Groups[2].Value), mi = Int32.Parse(m.Groups[3].Value), sec = Int32.Parse(m.Groups[4].Value);
-            if (h > 23 || mi > 59 || sec > 59) return null;
-            DateTime local;
-            if (!DateTime.TryParseExact(m.Groups[1].Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out local))
-                return null;
-            int oh = 0, om = 0, sign = 1;
-            if (m.Groups[5].Value != "Z")
-            {
-                sign = m.Groups[6].Value == "+" ? 1 : -1;
-                oh = Int32.Parse(m.Groups[7].Value); om = Int32.Parse(m.Groups[8].Value);
-                if (oh > 23 || om > 59) return null;
-            }
-            DateTime utc = DateTime.SpecifyKind(local.AddHours(h).AddMinutes(mi).AddSeconds(sec)
-                .Subtract(TimeSpan.FromMinutes(sign * (oh * 60 + om))), DateTimeKind.Utc);
-            return new DateTimeOffset(utc);
+            DateTimeOffset parsed;
+            DateTimeStyles styles = DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal;
+            if (DateTimeOffset.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, styles, out parsed))
+                return parsed;
+            string[] formats = {
+                "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                "yyyy-MM-dd'T'HH:mm:sszzz"
+            };
+            if (DateTimeOffset.TryParseExact(s, formats, CultureInfo.InvariantCulture, styles, out parsed))
+                return parsed;
+            return null;
         }
 
         private static BigInteger? IntegerValue(JToken token)

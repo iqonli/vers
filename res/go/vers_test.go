@@ -21,12 +21,10 @@ func testServer() *httptest.Server {
 		case "/vers.json":
 			w.Write([]byte(`{"schemaVer":1,"apps":{"demo":{"app":"demo","name":"Demo App","verCode":2}}}`))
 		case "/demo/note.txt":
-			w.Write([]byte("plain text; not JSON
-"))
+			w.Write([]byte("plain text; not JSON\n"))
 		case "/demo/empty.txt":
 		case "/demo/name.txt":
-			w.Write([]byte("Demo App TXT
-"))
+			w.Write([]byte("Demo App TXT\n"))
 		default:
 			http.NotFound(w, r)
 		}
