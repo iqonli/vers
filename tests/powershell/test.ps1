@@ -14,6 +14,11 @@ $raw = Get-VersRawApp "demo"
 $direct = ConvertFrom-Json -InputObject $raw
 Write-Host ("Direct parse type: " + $direct.GetType().FullName)
 Assert ($raw.Contains('"schemaVer":1')) "raw app"
+$fetchedDebug = Get-VersAppInternal "demo"
+Write-Host ("FETCHED_TYPE=" + $fetchedDebug.GetType().FullName + " RAW_TYPE=" + $fetchedDebug.Raw.GetType().FullName)
+$parsedDebug = ConvertFrom-Json -InputObject ([string]$fetchedDebug.Raw)
+Write-Host ("PARSED_TYPE=" + $parsedDebug.GetType().FullName + " PARSED_NAME=[" + $parsedDebug.name + "]")
+Write-Host ("COMMAND_TYPE=" + (Get-Command Get-VersApp).CommandType + " COMMAND_SOURCE=" + (Get-Command Get-VersApp).Source)
 $app = Get-VersApp "demo"
 Write-Host ("APP_TYPE=" + $app.GetType().FullName + " PROPS=" + ($app.PSObject.Properties.Name -join ",") + " NAME=[" + $app.name + "]")
 Assert ($app.name -eq "Demo App") "parsed app"
