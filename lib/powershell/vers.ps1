@@ -47,7 +47,7 @@ if ($AddSources) { Add-VersSources -Values $AddSources }
 if ($Timeout -le 0) { $Timeout = 5 }
 
 function Test-VersApp([string]$Value) {
-    if ([string]::IsNullOrEmpty($Value) -or $Value -in @(".", "..") -or $Value.EndsWith(".")) { return $false }
+    if ([string]::IsNullOrEmpty($Value) -or $Value -in @(".", "..", "all") -or $Value.EndsWith(".")) { return $false }
     if ($Value -cnotmatch "^[a-z0-9._~!$&'()+,;=@-]+\z") { return $false }
     $base = $Value.Split('.')[0]
     if ($base -in @("con","prn","aux","nul","conin$","conout$")) { return $false }
@@ -94,12 +94,12 @@ function Assert-VersApp($Value, [string]$Expected = $null) {
 function Assert-VersAll([string]$Raw) {
     $value = ConvertFrom-VersObject $Raw
     if (-not (Test-VersSchema $value) -or $null -eq $value["apps"] -or $value["apps"] -isnot [System.Collections.IDictionary]) {
-        throw "invalid vers.json"
+        throw "invalid all.json"
     }
     foreach ($property in $value["apps"].GetEnumerator()) {
         if (-not (Test-VersApp $property.Key) -or $property.Value -isnot [System.Collections.IDictionary] -or
             $property.Value["app"] -isnot [string] -or $property.Value["app"] -cne $property.Key) {
-            throw "invalid app entry in vers.json"
+            throw "invalid app entry in all.json"
         }
     }
     return $value
@@ -161,10 +161,10 @@ function Get-VersFieldText([string]$Id, [string]$Name) {
 }
 
 function Get-VersRawAll() {
-    return (Invoke-VersFetch "vers.json" { param($raw) Assert-VersAll $raw | Out-Null; return $raw }).Raw
+    return (Invoke-VersFetch "all.json" { param($raw) Assert-VersAll $raw | Out-Null; return $raw }).Raw
 }
 function Get-VersAll() {
-    $fetched = Invoke-VersFetch "vers.json" { param($raw) Assert-VersAll $raw | Out-Null; return $raw }
+    $fetched = Invoke-VersFetch "all.json" { param($raw) Assert-VersAll $raw | Out-Null; return $raw }
     return ,(ConvertFrom-VersObject ([string]$fetched.Raw))
 }
 

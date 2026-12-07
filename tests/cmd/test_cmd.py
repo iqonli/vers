@@ -42,7 +42,7 @@ def invoke(command, *args, source=BASE):
 
 assert json.loads(invoke("app", "-App", "demo"))["name"] == "Demo App"
 assert invoke("raw-app", "-App", "demo") == urllib.request.urlopen(BASE+"/demo.json").read()
-assert invoke("raw-all") == urllib.request.urlopen(BASE+"/vers.json").read()
+assert invoke("raw-all") == urllib.request.urlopen(BASE+"/all.json").read()
 assert invoke("field-text", "-App", "demo", "-Field", "empty") == b""
 assert invoke("field-text", "-App", "demo", "-Field", "note") == b"plain text; not JSON\n"
 assert json.loads(invoke("field", "-App", "demo", "-Field", "note")) == "from-json"

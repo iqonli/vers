@@ -56,7 +56,7 @@ Future<void> main() async {
     if (path.startsWith('/transport/')) {
       final c = transport[int.parse(path.split('/')[2])];
       request.response.statusCode = c['status'];
-      request.response.write(path.endsWith('vers.json') ? c['all'] : c['app']);
+      request.response.write(path.endsWith('all.json') ? c['all'] : c['app']);
       await request.response.close(); return;
     }
     if (path.startsWith('/case/')) {
@@ -66,9 +66,9 @@ Future<void> main() async {
     }
     final routes = <String, String>{
       '/bad/demo.json': '{"schemaVer":999,"app":"demo"}',
-      '/bad/vers.json': '{"schemaVer":999,"apps":{}}',
+      '/bad/all.json': '{"schemaVer":999,"apps":{}}',
       '/demo.json': raw,
-      '/vers.json': all,
+      '/all.json': all,
       '/demo/name.txt': 'Demo App TXT\n',
       '/demo/note.txt': 'plain text; not JSON\n',
       '/demo/empty.txt': '',

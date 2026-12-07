@@ -49,7 +49,7 @@ vers_valid_app() {
     VERS_APP_VALUE=$1 awk 'BEGIN {
         app=ENVIRON["VERS_APP_VALUE"]
         allowed="abcdefghijklmnopqrstuvwxyz0123456789-._~!$&\047()+,;=@"
-        if (app == "" || app == "." || app == ".." || substr(app,length(app),1) == ".") exit 1
+        if (app == "" || app == "." || app == ".." || app == "all" || substr(app,length(app),1) == ".") exit 1
         for (i=1; i<=length(app); i++) if (index(allowed,substr(app,i,1)) == 0) exit 1
         split(app, parts, "."); base=parts[1]
         if (base == "con" || base == "prn" || base == "aux" || base == "nul" ||
@@ -72,7 +72,7 @@ vers_validate_all_file() {
         def validapp:
             type == "string" and
             (test("[^a-z0-9._~!$&\u0027()+,;=@-]") | not) and length > 0 and
-            . != "." and . != ".." and (endswith(".") | not) and
+            . != "." and . != ".." and . != "all" and (endswith(".") | not) and
             (split(".")[0] as $b |
                 (["con","prn","aux","nul","conin$","conout$"] + [range(1;10)|"com"+tostring] + [range(1;10)|"lpt"+tostring] | index($b) == null));
         length == 1 and (.[0] | type == "object" and
@@ -143,7 +143,7 @@ vers_get_field_text() (
 )
 
 vers_get_raw_all() (
-    vers_fetch "vers.json" vers_validate_all_file
+    vers_fetch "all.json" vers_validate_all_file
 )
 
 vers_get_all() (

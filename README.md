@@ -11,7 +11,7 @@ import json
 from pathlib import Path
 from vers import VersClient
 
-sources = json.loads(Path("lib/sources.json").read_text(encoding="utf-8"))
+sources = json.loads(Path("lib/sources.json").read_text(encoding="utf-8"))["GLOBAL"]
 client = VersClient(sources=sources)
 record = client.get_app("demo")
 raw = client.get_raw_app("demo")
@@ -23,7 +23,7 @@ JavaScript（Node.js，在项目根目录运行）：
 
 ```javascript
 const { VersClient } = require("./lib/javascript/vers.js");
-const sources = require("./lib/sources.json");
+const sources = require("./lib/sources.json").GLOBAL;
 const client = new VersClient({ sources });
 async function main() {
   const result = await client.check('{"schemaVer":1,"app":"demo","verCode":12}');
@@ -32,12 +32,23 @@ async function main() {
 main().catch(console.error);
 ```
 
-源只维护在 [`lib/sources.json`](lib/sources.json)，按数组顺序尝试。各语言读取并解析该文件后，传入构造函数或源配置接口；库内默认列表为空。修改清单无需修改各语言实现，运行中的客户端重新读取后调用替换接口即可。文件路径由应用决定。
+源只维护在 [`lib/sources.json`](lib/sources.json)，提供 `GLOBAL`、`CN` 两组排序，调用者选择后传入客户端。库默认无源，支持追加、完全替换源及自定义超时。更新清单无需修改各语言实现；运行中的客户端需重新读取。浏览器可用 `fetch` 读取清单并选择相应数组。
 
-浏览器用 `fetch("lib/sources.json").then(r => r.json())` 读取，随后传给 `new Vers.VersClient({ sources })`。支持追加、完全替换源列表及自定义超时。库不读取本机安装信息，也不下载或安装更新。
+| 排序 | 请求顺序 |
+|---|---|
+| GLOBAL | GitHub Raw → Cloudflare Workers → GitHub 镜像 → Render → Netlify → Neocities → Nekoweb |
+| CN | Render → Netlify → GitHub 镜像 → Cloudflare Workers → Neocities → Nekoweb → GitHub Raw |
 
-真实版本数据位于 [`a/`](a/)，客户端不会自动访问。
+GitHub 镜像顺序：`gh-proxy.org`、`ghproxy.net`、`edgeone.gh-proxy.org`、`ghfast.top`、`gh.catmak.name`、`wget.la`、`g.blfrp.cn`。这是配置顺序，不保证各网络下的可用性或速度。
 
-协议、接口及依赖见 [`standard.md`](standard.md)。自动化验证见 [Actions](https://github.com/iqonli/vers/actions)。
+## 维护与发布
 
-一键发布：在 GitHub Actions Secrets 添加 `NEKOWEB_API_KEY`、`NEOCITIES_API_KEY`，进入 [Publish Nekoweb and Neocities](https://github.com/iqonli/vers/actions/workflows/publish-mirrors.yml)，点击 **Run workflow**。`a/` 更新到主分支也会自动发布。内容上传至两个站点的 `/vers/`，新增或覆盖同名文件；Nekoweb 使用站点目录 `/iqonli.nekoweb.org/vers`，Neocities 使用 `vers/`。两个任务独立运行，结果页提供访问链接。
+直接在 GitHub 网页维护 [`a/`](a/) 下的单 App JSON：ezCD 更新时编辑 `a/ezcd.json`；新建 ktoo 时新增 `a/ktoo.json`，填写 `schemaVer: 1`、`app: "ktoo"` 及版本字段。文件名须与 `app` 一致，提交到 `main` 即可。删除 App 时删除对应 JSON。
+
+[Build version database](https://github.com/iqonli/vers/actions/workflows/build-database.yml) 自动合并 `a/all.json`，更新字段 TXT 和分发配置，清理失效的字段及 App 目录；内容未变则不提交。生成成功后才触发 [Publish Nekoweb and Neocities](https://github.com/iqonli/vers/actions/workflows/publish-mirrors.yml)，通过 API 同步两个站点的 `/vers/`，清理该目录中的过期文件，保留站点主页。Secrets 使用 `NEKOWEB_API_KEY`、`NEOCITIES_API_KEY`。两个工作流也可手动运行。
+
+`all.json` 和字段 TXT 由工作流生成，无需手改。原合并文件 `vers.json` 已更名；今后 `a/vers.json` 只代表名为 `vers` 的 App。Render、Netlify 和 Workers 的发布目录统一为 `a/`；已有 Render 服务需应用 `render.yaml` 中的构建、发布目录及响应头设置。
+
+[Check source connections](https://github.com/iqonli/vers/actions/workflows/check-sources.yml) 手动获取各源的 `all.json` 并校验格式，生成含延迟、HTTP 状态及网络错误原因的 `source-report.md` 构建产物。测量来自 Actions runner，不代表手机所在网络。
+
+协议、接口及依赖见 [`standard.md`](standard.md)。自动化测试见 [Actions](https://github.com/iqonli/vers/actions)。

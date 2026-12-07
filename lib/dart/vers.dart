@@ -41,7 +41,7 @@ class VersException implements Exception {
 
 bool validApp(String app) {
   const allowed = r"abcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()+,;=@";
-  if (app.isEmpty || app == '.' || app == '..' || app.endsWith('.')) return false;
+  if (app.isEmpty || app == '.' || app == '..' || app == 'all' || app.endsWith('.')) return false;
   if (app.runes.any((r) => r > 127 || !allowed.contains(String.fromCharCode(r)))) return false;
   const reserved = {'con', 'prn', 'aux', 'nul', r'conin$', r'conout$'};
   final base = app.split('.').first;
@@ -74,14 +74,14 @@ Map<String, dynamic> _validateAll(String raw) {
   final value = _parseObject(raw);
   if (value['schemaVer'] is! int || value['schemaVer'] != schemaVersion ||
       value['apps'] is! Map<String, dynamic>) {
-    throw VersException('invalid vers.json');
+    throw VersException('invalid all.json');
   }
   final apps = value['apps'] as Map<String, dynamic>;
   for (final entry in apps.entries) {
     if (!validApp(entry.key) || entry.value is! Map<String, dynamic> ||
         (entry.value as Map<String, dynamic>)['app'] is! String ||
         (entry.value as Map<String, dynamic>)['app'] != entry.key) {
-      throw VersException('invalid app entry in vers.json');
+      throw VersException('invalid app entry in all.json');
     }
   }
   return value;
@@ -291,12 +291,12 @@ class VersClient {
     return _fetch(path, (raw) => raw);
   }
 
-  Future<String> getRawAll() => _fetch('vers.json', (raw) {
+  Future<String> getRawAll() => _fetch('all.json', (raw) {
     _validateAll(raw);
     return raw;
   });
 
-  Future<Map<String, dynamic>> getAll() => _fetch('vers.json', _validateAll);
+  Future<Map<String, dynamic>> getAll() => _fetch('all.json', _validateAll);
 
   Future<VersResult> check(String localJson) async {
     String? source;

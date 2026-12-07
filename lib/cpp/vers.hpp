@@ -58,7 +58,7 @@ struct Result {
 
 inline bool valid_app(const std::string& app) {
     const std::string allowed = "abcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()+,;=@";
-    if (app.empty() || app == "." || app == ".." || app.back() == '.') return false;
+    if (app.empty() || app == "." || app == ".." || app == "all" || app.back() == '.') return false;
     for (char c : app) if (allowed.find(c) == std::string::npos) return false;
     std::string base = app.substr(0, app.find('.'));
     if (base == "con" || base == "prn" || base == "aux" || base == "nul" ||
@@ -83,11 +83,11 @@ inline void validate_app(const json& value, const std::string& expected = "") {
 
 inline void validate_all(const json& value) {
     if (!schema_ok(value) || !value.contains("apps") || !value["apps"].is_object())
-        throw std::runtime_error("invalid vers.json");
+        throw std::runtime_error("invalid all.json");
     for (json::const_iterator it = value["apps"].begin(); it != value["apps"].end(); ++it) {
         if (!valid_app(it.key()) || !it.value().is_object() || !it.value().contains("app") ||
             !it.value()["app"].is_string() || it.value()["app"].get<std::string>() != it.key())
-            throw std::runtime_error("invalid app entry in vers.json");
+            throw std::runtime_error("invalid app entry in all.json");
     }
 }
 
@@ -148,7 +148,7 @@ public:
     }
 
     std::string getRawAll() const {
-        return fetch("vers.json", [](const std::string& raw) {
+        return fetch("all.json", [](const std::string& raw) {
             json value = json::parse(raw);
             validate_all(value);
             return value;
@@ -156,7 +156,7 @@ public:
     }
 
     json getAll() const {
-        return fetch("vers.json", [](const std::string& raw) {
+        return fetch("all.json", [](const std::string& raw) {
             json value = json::parse(raw);
             validate_all(value);
             return value;

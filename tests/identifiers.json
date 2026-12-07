@@ -21,7 +21,8 @@
     "a,b",
     "a;b",
     "a=b",
-    "a@b"
+    "a@b",
+    "vers"
   ],
   "invalid": [
     "",
@@ -87,6 +88,7 @@
     "lpt8",
     "lpt8.txt",
     "lpt9",
-    "lpt9.txt"
+    "lpt9.txt",
+    "all"
   ]
 }

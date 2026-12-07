@@ -95,6 +95,31 @@ class Handler(BaseHTTPRequestHandler):
             state['writes'].append(folder)
             self.respond(200, 'Folder created')
             return
+        if route == '/list':
+            self.assert_auth('Bearer ' + KEY)
+            folder = parse_qs(url.query)['path'][0]
+            entries = []
+            dirs = set()
+            for path in state['files']:
+                if path.startswith(folder + '/'):
+                    child = path[len(folder)+1:].split('/')[0]
+                    name = folder + '/' + child
+                    if '/' in path[len(folder)+1:]:
+                        dirs.add(name)
+                    else:
+                        entries.append({'path':name,'is_directory':False})
+            entries.extend({'path':name,'is_directory':True} for name in sorted(dirs))
+            self.respond(200,{'result':'success','files':entries})
+            return
+        if route in ('/files/delete', '/delete'):
+            self.assert_auth(KEY if route == '/files/delete' else 'Bearer ' + KEY)
+            values = parse_qs(data.decode(), keep_blank_values=True)
+            names = values['pathname'] if route == '/files/delete' else values['filenames[]']
+            for path in names:
+                del state['files'][path]
+                state['deletes'].append(path)
+            self.respond(200, 'Deleted' if route == '/files/delete' else {'result':'success'})
+            return
         if route == '/upload_hash':
             self.assert_auth('Bearer ' + KEY)
             hashes = parse_qs(data.decode(), keep_blank_values=True)
@@ -171,9 +196,9 @@ class PublisherTests(unittest.TestCase):
             'files': {'/iqonli.nekoweb.org/index.html': b'NEKO HOME',
                       '/iqonli.nekoweb.org/blog/post.html': b'NEKO BLOG',
                       'index.html': b'NEO HOME','blog/post.html': b'NEO BLOG'},
-            'calls': [],'writes': [],
+            'calls': [],'writes': [],'deletes': [],
         }
-        self.payload = {'vers.json':b'{"schemaVer":1,"apps":{}}',
+        self.payload = {'all.json':b'{"schemaVer":1,"apps":{}}',
                         'ezcd.json':b'{"schemaVer":1,"app":"ezcd"}',
                         'ezcd/verCode.txt':b'23',
                         'ezcd/empty.txt':b'',
@@ -188,7 +213,7 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(self.server.state['files']['/iqonli.nekoweb.org/blog/post.html'],b'NEKO BLOG')
         for path in self.server.state['writes']:
             self.assertTrue(path == '/iqonli.nekoweb.org/vers' or path.startswith('/iqonli.nekoweb.org/vers/'),path)
-        self.assertTrue(self.server.state['writes'][-1].endswith('/vers.json'))
+        self.assertTrue(self.server.state['writes'][-1].endswith('/all.json'))
         self.assertEqual(sum(route == '/files/upload' for _,route,_ in self.server.state['calls']),2)
 
     def test_nekoweb_existing_folders_and_overwrite(self):
@@ -212,7 +237,7 @@ class PublisherTests(unittest.TestCase):
         self.assertEqual(self.server.state['files']['index.html'],b'NEO HOME')
         self.assertEqual(self.server.state['files']['blog/post.html'],b'NEO BLOG')
         self.assertTrue(all(p.startswith('vers/') for p in self.server.state['writes']))
-        self.assertEqual(self.server.state['writes'][-1],'vers/vers.json')
+        self.assertEqual(self.server.state['writes'][-1],'vers/all.json')
 
     def test_neocities_only_uploads_changed_files(self):
         self.server.state['files'].update({'vers/'+path:content for path,content in self.payload.items()})
@@ -224,7 +249,36 @@ class PublisherTests(unittest.TestCase):
         self.server.state['files'].update({'vers/'+path:content for path,content in self.payload.items()})
         self.assertEqual(publisher.Neocities(KEY,api_base=self.server.base).publish(self.payload),0)
         self.assertEqual(self.server.state['writes'],[])
-        self.assertEqual(len(self.server.state['calls']),1)
+        self.assertEqual(sum(route == '/upload' for _,route,_ in self.server.state['calls']),0)
+
+    def test_prunes_removed_apps_fields_and_legacy_aggregate(self):
+        for cls, prefix in ((publisher.Nekoweb,'/iqonli.nekoweb.org/vers/'),(publisher.Neocities,'vers/')):
+            self.setUp()
+            self.server.state['dirs'].update({'/iqonli.nekoweb.org/vers','/iqonli.nekoweb.org/vers/removed'})
+            for name in ('vers.json','removed/app.txt','ezcd/stale.txt'):
+                self.server.state['files'][prefix+name] = b'old'
+            self.server.state['dirs'].add('/iqonli.nekoweb.org/vers/ezcd')
+            cls(KEY,api_base=self.server.base).publish(self.payload)
+            self.assertEqual(set(self.server.state['deletes']),{prefix+name for name in ('vers.json','removed/app.txt','ezcd/stale.txt')})
+            self.assertEqual(self.server.state['files']['index.html'],b'NEO HOME')
+            self.assertEqual(self.server.state['files']['/iqonli.nekoweb.org/index.html'],b'NEKO HOME')
+
+    def test_new_vers_app_is_not_deleted(self):
+        self.payload['vers.json'] = b'{"schemaVer":1,"app":"vers"}'
+        for cls in (publisher.Nekoweb,publisher.Neocities):
+            cls(KEY,api_base=self.server.base).publish(self.payload)
+        self.assertEqual(self.server.state['deletes'],[])
+
+    def test_failed_upload_does_not_prune(self):
+        self.server.state['upload_error'] = True
+        self.server.state['files']['vers/vers.json'] = b'old'
+        for cls in (publisher.Nekoweb,publisher.Neocities):
+            with self.assertRaises(publisher.PublishError):
+                cls(KEY,api_base=self.server.base).publish(self.payload)
+        self.assertEqual(self.server.state['deletes'],[])
+
+    def test_host_configuration_is_not_uploaded(self):
+        self.assertNotIn('_headers',publisher.collect_files(ROOT/'a'))
 
     def test_neocities_api_error_redacts_token(self):
         self.server.state['app_error'] = True
@@ -261,23 +315,23 @@ class PublisherTests(unittest.TestCase):
 
     def test_collect_actual_data(self):
         files = publisher.collect_files(ROOT/'a')
-        self.assertEqual(files['vers.json'],(ROOT/'a/vers.json').read_bytes())
+        self.assertEqual(files['all.json'],(ROOT/'a/all.json').read_bytes())
         self.assertEqual(files['ezcd/verCode.txt'],(ROOT/'a/ezcd/verCode.txt').read_bytes())
 
     def test_collect_rejects_missing_manifest(self):
         with tempfile.TemporaryDirectory() as folder:
-            with self.assertRaisesRegex(publisher.PublishError,'vers.json is missing'):
+            with self.assertRaisesRegex(publisher.PublishError,'all.json is missing'):
                 publisher.collect_files(folder)
 
     def test_collect_rejects_invalid_json(self):
         with tempfile.TemporaryDirectory() as folder:
-            Path(folder,'vers.json').write_text('{')
+            Path(folder,'all.json').write_text('{')
             with self.assertRaisesRegex(publisher.PublishError,'invalid JSON'):
                 publisher.collect_files(folder)
 
     def test_collect_rejects_symlinks(self):
         with tempfile.TemporaryDirectory() as folder:
-            Path(folder,'vers.json').write_text('{}')
+            Path(folder,'all.json').write_text('{}')
             Path(folder,'link.txt').symlink_to(ROOT/'LICENSE')
             with self.assertRaisesRegex(publisher.PublishError,'symlinks'):
                 publisher.collect_files(folder)

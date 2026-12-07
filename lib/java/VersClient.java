@@ -78,7 +78,7 @@ public final class VersClient {
     }
 
     public static boolean validApp(String app) {
-        if (app == null || app.isEmpty() || app.equals(".") || app.equals("..") || app.endsWith(".")) return false;
+        if (app == null || app.isEmpty() || app.equals(".") || app.equals("..") || app.equals("all") || app.endsWith(".")) return false;
         String allowed = "abcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()+,;=@";
         for (int i = 0; i < app.length(); i++) if (allowed.indexOf(app.charAt(i)) < 0) return false;
         String base = app.split("\\.", 2)[0];
@@ -115,14 +115,14 @@ public final class VersClient {
         JsonObject root = parseObject(raw);
         JsonElement schema = root.get("schemaVer"), appsValue = root.get("apps");
         if (schema == null || !schema.isJsonPrimitive() || !schema.getAsJsonPrimitive().isNumber() ||
-            !schema.getAsString().equals("1") || appsValue == null || !appsValue.isJsonObject()) throw new IllegalArgumentException("invalid vers.json");
+            !schema.getAsString().equals("1") || appsValue == null || !appsValue.isJsonObject()) throw new IllegalArgumentException("invalid all.json");
         for (Map.Entry<String, JsonElement> entry : appsValue.getAsJsonObject().entrySet()) {
             if (!validApp(entry.getKey()) || !entry.getValue().isJsonObject())
-                throw new IllegalArgumentException("invalid app entry in vers.json");
+                throw new IllegalArgumentException("invalid app entry in all.json");
             JsonElement app = entry.getValue().getAsJsonObject().get("app");
             if (app == null || !app.isJsonPrimitive() || !app.getAsJsonPrimitive().isString() ||
                 !entry.getKey().equals(app.getAsString()))
-                throw new IllegalArgumentException("invalid app entry in vers.json");
+                throw new IllegalArgumentException("invalid app entry in all.json");
         }
         return root;
     }
@@ -179,8 +179,8 @@ public final class VersClient {
         return fetch(app + "/" + encoded + ".txt", raw -> raw).raw;
     }
 
-    public String getRawAll() throws Exception { return fetch("vers.json", raw -> { validateAll(raw); return raw; }).raw; }
-    public JsonObject getAll() throws Exception { return fetch("vers.json", VersClient::validateAll).value; }
+    public String getRawAll() throws Exception { return fetch("all.json", raw -> { validateAll(raw); return raw; }).raw; }
+    public JsonObject getAll() throws Exception { return fetch("all.json", VersClient::validateAll).value; }
 
     private static int decimalCompare(String a, String b) {
         a = a.replaceFirst("^0+", ""); b = b.replaceFirst("^0+", "");

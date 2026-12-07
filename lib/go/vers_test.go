@@ -44,11 +44,11 @@ func testServer() *httptest.Server {
 		switch r.URL.Path {
 		case "/bad/demo.json":
 			w.Write([]byte(`{"schemaVer":999,"app":"demo"}`))
-		case "/bad/vers.json":
+		case "/bad/all.json":
 			w.Write([]byte(`{"schemaVer":999,"apps":{}}`))
 		case "/demo.json":
 			w.Write([]byte(remoteJSON))
-		case "/vers.json":
+		case "/all.json":
 			w.Write([]byte(`{"schemaVer":1,"apps":{"demo":{"app":"demo","name":"Demo App","verCode":2}}}`))
 		case "/demo/note.txt":
 			w.Write([]byte("plain text; not JSON\n"))
@@ -176,7 +176,7 @@ func TestTransportConformance(t *testing.T) {
 				w.Write([]byte(remoteJSON))
 				return
 			}
-			if r.URL.Path == "/vers.json" {
+			if r.URL.Path == "/all.json" {
 				w.Write([]byte(`{"schemaVer":1,"apps":{"demo":{"app":"demo","verCode":2}}}`))
 				return
 			}
@@ -185,7 +185,7 @@ func TestTransportConformance(t *testing.T) {
 		}
 		c := cases[i]
 		w.WriteHeader(c.Status)
-		if strings.HasSuffix(r.URL.Path, "vers.json") {
+		if strings.HasSuffix(r.URL.Path, "all.json") {
 			w.Write([]byte(c.All))
 		} else {
 			w.Write([]byte(c.App))

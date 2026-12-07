@@ -39,23 +39,23 @@ class RepositoryTests(unittest.TestCase):
     def test_shared_source_list(self):
         from urllib.parse import urlsplit
         sources = json.loads(Path('lib/sources.json').read_text(encoding='utf-8'))
+        self.assertEqual(set(sources), {'GLOBAL', 'CN'})
         from vers import VersClient
-        client = VersClient(sources=sources)
-        self.assertEqual(list(client.sources),sources)
-        client.set_sources([])
-        self.assertTrue(sources)
-        self.assertIsInstance(sources,list)
-        self.assertTrue(sources)
-        self.assertEqual(len(sources),len(set(sources)))
-        for source in sources:
-            self.assertIsInstance(source,str)
-            url = urlsplit(source)
-            self.assertEqual(url.scheme,'https')
-            self.assertTrue(url.netloc)
-            self.assertFalse(url.query)
-            self.assertFalse(url.fragment)
-            self.assertFalse(source.endswith('/'))
-            self.assertFalse(url.path.endswith('.json'))
+        for values in sources.values():
+            self.assertEqual(list(VersClient(sources=values).sources), values)
+            self.assertEqual(len(values), 13)
+            self.assertEqual(len(values), len(set(values)))
+            for source in values:
+                url = urlsplit(source)
+                self.assertEqual(url.scheme, 'https')
+                self.assertTrue(url.netloc)
+                self.assertFalse(url.query or url.fragment)
+                self.assertFalse(source.endswith('/'))
+                self.assertFalse(url.path.endswith('.json'))
+        global_sources, cn = sources['GLOBAL'], sources['CN']
+        self.assertEqual(cn, global_sources[9:11] + global_sources[2:9] + global_sources[1:2] + global_sources[11:] + global_sources[:1])
+        self.assertEqual([urlsplit(x).netloc for x in global_sources[2:9]],
+                         ['gh-proxy.org','ghproxy.net','edgeone.gh-proxy.org','ghfast.top','gh.catmak.name','wget.la','g.blfrp.cn'])
 
     def test_license_headers(self):
         code = {'.py','.java','.cs','.kt','.kts','.go','.dart','.js','.cjs','.cpp','.hpp','.sh','.ps1','.cmd','.yml','.yaml','.csproj'}
@@ -72,15 +72,15 @@ class RepositoryTests(unittest.TestCase):
             self.assertIn('by IQ Online Studio, github.com/iqonli/vers',head,name)
 
     def test_published_data_and_text_fields(self):
-        record = json.loads(Path('a/ezcd.json').read_text(encoding='utf-8'))
-        combined = json.loads(Path('a/vers.json').read_text(encoding='utf-8'))
-        self.assertEqual(record['schemaVer'],1)
-        self.assertEqual(combined['schemaVer'],1)
-        self.assertEqual(record['app'],'ezcd')
-        self.assertEqual(combined['apps']['ezcd'],{k:v for k,v in record.items() if k!='schemaVer'})
-        self.assertIsInstance(record['verCode'],int)
-        self.assertGreater(record['verCode'],0)
-        self.assertRegex(record['urlDown'],r'^https://github\.com/iqonli/ezCD/releases/download/')
-        for field,value in record.items():
-            expected=value if isinstance(value,str) else json.dumps(value,ensure_ascii=False,separators=(',',':'))
-            self.assertEqual(Path('a/ezcd',field+'.txt').read_text(encoding='utf-8'),expected)
+        import sys
+        sys.path.insert(0, str(Path('tools').resolve()))
+        from build_database import build, validate_database, field_text
+        combined = validate_database(json.loads(Path('a/all.json').read_text(encoding='utf-8')))
+        records = {p.stem: json.loads(p.read_text(encoding='utf-8')) for p in Path('a').glob('*.json') if p.name != 'all.json'}
+        self.assertEqual(set(combined['apps']), set(records))
+        for app, record in records.items():
+            self.assertEqual(combined['apps'][app], {k:v for k,v in record.items() if k != 'schemaVer'})
+            for field, value in record.items():
+                if field and '/' not in field and chr(92) not in field:
+                    self.assertEqual(Path('a',app,field+'.txt').read_bytes(),field_text(value).encode('utf-8'))
+        self.assertEqual(build(Path('.'),check=True), [])

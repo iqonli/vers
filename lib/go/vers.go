@@ -98,7 +98,7 @@ func (c *Client) AddSources(sources []string) {
 }
 
 func ValidApp(app string) bool {
-	if app == "" || app == "." || app == ".." || strings.HasSuffix(app, ".") {
+	if app == "" || app == "." || app == ".." || app == "all" || strings.HasSuffix(app, ".") {
 		return false
 	}
 	for _, r := range app {
@@ -144,7 +144,7 @@ func validateAll(v map[string]interface{}) error {
 	}
 	apps, ok := v["apps"].(map[string]interface{})
 	if !ok {
-		return errors.New("invalid vers.json")
+		return errors.New("invalid all.json")
 	}
 	for key, item := range apps {
 		record, ok := item.(map[string]interface{})
@@ -252,7 +252,7 @@ func (c *Client) GetFieldText(app, field string) (string, error) {
 	return raw, err
 }
 func (c *Client) GetRawAll() (string, error) {
-	raw, _, _, err := c.fetch("vers.json", func(body string) (interface{}, error) {
+	raw, _, _, err := c.fetch("all.json", func(body string) (interface{}, error) {
 		v, e := decode(body)
 		if e == nil {
 			e = validateAll(v)
@@ -262,7 +262,7 @@ func (c *Client) GetRawAll() (string, error) {
 	return raw, err
 }
 func (c *Client) GetAll() (map[string]interface{}, error) {
-	_, value, _, err := c.fetch("vers.json", func(body string) (interface{}, error) {
+	_, value, _, err := c.fetch("all.json", func(body string) (interface{}, error) {
 		v, e := decode(body)
 		if e == nil {
 			e = validateAll(v)

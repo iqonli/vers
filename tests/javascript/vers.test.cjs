@@ -31,10 +31,10 @@ const ids = require("../identifiers.json");
 for (const value of ids.valid) assert.equal(validApp(value),true,value);
 for (const value of ids.invalid) assert.equal(validApp(value),false,value);
 const sharedSources = require("../../lib/sources.json");
-const sharedClient = new VersClient({sources: sharedSources});
-assert.deepEqual(sharedClient.sources, sharedSources);
+const sharedClient = new VersClient({sources: sharedSources.GLOBAL});
+assert.deepEqual(sharedClient.sources, sharedSources.GLOBAL);
 sharedClient.setSources([]);
-assert.ok(sharedSources.length > 0, "client must not mutate the shared manifest");
+assert.ok(sharedSources.GLOBAL.length > 0, "client must not mutate the shared manifest");
 const cases = require("../conformance.json");
 const transport = require("../transport.json");
 assert.equal(globalThis.Vers, undefined, "CommonJS import must not create a global");
@@ -59,16 +59,17 @@ const server = http.createServer((req,res) => {
   }
   if (req.url.startsWith("/transport/")) {
     const c = transport[+req.url.split("/")[2]];
-    res.writeHead(c.status); res.end(req.url.endsWith("vers.json") ? c.all : c.app); return;
+    res.writeHead(c.status); res.end(req.url.endsWith("all.json") ? c.all : c.app); return;
   }
   if (req.url.startsWith("/case/")) {
     res.end(JSON.stringify(cases[+req.url.split("/")[2]].remote)); return;
   }
   const routes = {
     "/bad/demo.json": '{"schemaVer":999,"app":"demo"}',
-    "/bad/vers.json": '{"schemaVer":999,"apps":{}}',
+    "/bad/all.json": '{"schemaVer":999,"apps":{}}',
     "/demo.json": raw,
-    "/vers.json": all,
+    "/all.json": all,
+    "/vers.json": '{"schemaVer":1,"app":"vers","verCode":7}',
     "/demo/name.txt": "Demo App TXT\n",
     "/demo/note.txt": "plain text; not JSON\n",
     "/demo/empty.txt": ""
@@ -82,6 +83,8 @@ const server = http.createServer((req,res) => {
   await new Promise(resolve => server.listen(8765, "127.0.0.1", resolve));
   try {
     const base = "http://127.0.0.1:8765";
+    assert.equal((await new VersClient({sources:[base]}).getApp("vers")).verCode,7);
+    assert.ok((await new VersClient({sources:[base]}).getAll()).apps);
     const configured = new VersClient();
     assert.equal((await configured.check({schemaVer:1,app:'demo',verCode:1})).status,'ERROR');
     const values = [base+'/bad/'];

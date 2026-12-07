@@ -9,7 +9,7 @@ MIT 许可证。各语言实现位于 `lib/`，只负责查询和比较；本地
 | 路径 | 内容 |
 |---|---|
 | `/demo.json` | 单 App JSON，文件名与 `app` 一致 |
-| `/vers.json` | 合并 JSON |
+| `/all.json` | 合并 JSON |
 | `/demo/verCode.txt` | 字段原文 |
 
 ```json
@@ -30,9 +30,9 @@ MIT 许可证。各语言实现位于 `lib/`，只负责查询和比较；本地
 
 可选字段缺失时省略，不用 `null` 占位。客户端只验证结构版本、App 标识和当前使用的字段，不预检所有业务字段。
 
-JSON 为 UTF-8。存在的字段生成同名 TXT；缺失字段返回 404。字符串输出原文（空字符串对应零字节文件），数字输出十进制，布尔值和 null 输出 JSON 字面量，数组和对象输出 JSON；不额外添加换行。
+JSON 为 UTF-8。非空且不含 `/` 或 `\` 的字段名生成同名 TXT；其他键仅保留在 JSON。缺失字段返回 404。字符串输出原文（空字符串对应零字节文件），数字输出十进制，布尔值和 null 输出 JSON 字面量，数组和对象输出 JSON；不额外添加换行。
 
-`app` 允许 ASCII 小写字母、数字及 `-._~!$&'()+,;=@`。不允许空值、单独的 `.` 或 `..`、尾随句点及 Windows 设备名 `con/prn/aux/nul/conin$/conout$/com1–com9/lpt1–lpt9`（含带扩展名形式）。
+`app` 允许 ASCII 小写字母、数字及 `-._~!$&'()+,;=@`。保留 `all` 给合并文件；`vers` 可作普通 App 标识。不允许空值、单独的 `.` 或 `..`、尾随句点及 Windows 设备名 `con/prn/aux/nul/conin$/conout$/com1–com9/lpt1–lpt9`（含带扩展名形式）。
 
 ## 接口
 
@@ -53,7 +53,7 @@ JSON 为 UTF-8。存在的字段生成同名 TXT；缺失字段返回 404。字�
 
 ## 请求与切换源
 
-统一源清单位于 `lib/sources.json`：UTF-8 JSON 字符串数组，每项是源根 URL，不带 `/vers.json`。顺序即请求顺序；只加入已部署可用的源。
+统一源清单位于 `lib/sources.json`：UTF-8 JSON 对象，含 `GLOBAL`、`CN` 两个字符串数组。调用方选择其中一个数组，每项是源根 URL，不带 `/all.json`；顺序即请求顺序，不自动判断地区或测速。两组服务及镜像顺序见 README。
 
 各语言由调用方读取、解析清单，再传入构造函数或源配置接口；路径可来自本地文件、应用资源或网络。库不内嵌源 URL。清单加载后为快照，运行中更新需重新读取并调用替换接口。未配置时读取失败，`check` 返回 `ERROR`，不发起网络请求。
 
@@ -105,3 +105,11 @@ PowerShell/CMD 也接受启动参数 `-Sources`、`-AddSources`。Shell 可在�
 | POSIX Shell | curl、jq、awk、GNU date；`. lib/shell/vers.sh` 后调用 `vers_*` 函数 |
 
 各语言 CI 运行本地 HTTP 集成测试及共用的 `tests/conformance.json` 比较用例；测试代码不进入库实现。
+
+## 数据维护与分发
+
+只维护 `a/<app>.json`：网页编辑 `a/ezcd.json` 更新 ezCD，新增 `a/ktoo.json` 添加 ktoo，删除文件移除 App。`schemaVer` 为整数 `1`，`app` 与文件名一致；`all` 为保留名。`a/vers.json` 如存在，仅为 `vers` App 的单独记录。
+
+提交 `main` 后，`Build version database` 校验所有记录，生成 `a/all.json`、字段 TXT、CORS 响应头及托管配置，删除过期生成文件，无变化则不提交。生成产物成功后，`Publish Nekoweb and Neocities` 同步该次产物到 `/vers/`；上传成功后清理该目录中的旧文件。上传不包含托管专用的 `_headers`。两个站点的根目录主页不受影响。
+
+`Check source connections` 仅手动运行，可选择 GLOBAL、CN 或 BOTH。完整请求各源的 `all.json`，校验结构及记录类型，将成功耗时、HTTP 状态或错误原因写入 Markdown 产物；网络失败保留为诊断结果，不使工作流失败。两组共用的源只测一次，报告各自保持配置顺序。

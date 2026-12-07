@@ -77,7 +77,7 @@ namespace IQOnlineStudio.Vers
 
         public static bool ValidApp(string app)
         {
-            if (String.IsNullOrEmpty(app) || app == "." || app == ".." || app.EndsWith(".", StringComparison.Ordinal)) return false;
+            if (String.IsNullOrEmpty(app) || app == "." || app == ".." || app == "all" || app.EndsWith(".", StringComparison.Ordinal)) return false;
             if (app.Any(c => AppChars.IndexOf(c) < 0)) return false;
             string baseName = app.Split('.')[0];
             if (new[] { "con", "prn", "aux", "nul", "conin$", "conout$" }.Contains(baseName)) return false;
@@ -116,13 +116,13 @@ namespace IQOnlineStudio.Vers
             JToken schema = value["schemaVer"];
             JObject apps = value["apps"] as JObject;
             if (schema == null || schema.Type != JTokenType.Integer || schema.Value<int>() != SchemaVersion || apps == null)
-                throw new Exception("invalid vers.json");
+                throw new Exception("invalid all.json");
             foreach (JProperty p in apps.Properties())
             {
                 JObject record = p.Value as JObject;
                 if (!ValidApp(p.Name) || record == null || record["app"] == null || record["app"].Type != JTokenType.String ||
                     record["app"].Value<string>() != p.Name)
-                    throw new Exception("invalid app entry in vers.json");
+                    throw new Exception("invalid app entry in all.json");
             }
             return value;
         }
@@ -206,12 +206,12 @@ namespace IQOnlineStudio.Vers
 
         public string GetRawAll()
         {
-            return Fetch("vers.json", text => { ParseAll(text); return text; }, out _);
+            return Fetch("all.json", text => { ParseAll(text); return text; }, out _);
         }
 
         public JObject GetAll()
         {
-            return Fetch("vers.json", text => ParseAll(text), out _);
+            return Fetch("all.json", text => ParseAll(text), out _);
         }
 
         private static int DecimalCompare(string a, string b)

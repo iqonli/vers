@@ -3,6 +3,9 @@
   "name": "iqonlivers",
   "compatibility_date": "2026-12-08",
   "assets": {
-    "directory": "./a"
-  }
+    "directory": "./a",
+    "binding": "ASSETS",
+    "run_worker_first": true
+  },
+  "main": "tools/static_worker.js"
 }

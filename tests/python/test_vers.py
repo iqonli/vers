@@ -72,6 +72,10 @@ class VersTests(unittest.TestCase):
         self.assertEqual(CLIENT.get_all()["apps"]["demo"]["app"], "demo")
         self.assertIn('"schemaVer":1', CLIENT.get_raw_all())
 
+    def test_vers_app_and_all_are_distinct(self):
+        self.assertEqual(CLIENT.get_app("vers")["verCode"], 7)
+        self.assertIn("apps", CLIENT.get_all())
+
     def test_version_direction_and_priority(self):
         local = dict(REMOTE, verCode=1, verDate="1900-01-01", verFull="0")
         result = CLIENT.check(json.dumps(local))

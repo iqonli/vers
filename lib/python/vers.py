@@ -44,7 +44,7 @@ class VersError(Exception):
 
 
 def valid_app(app):
-    if not isinstance(app, str) or not app or app in (".", "..") or app.endswith("."):
+    if not isinstance(app, str) or not app or app in (".", "..", "all") or app.endswith("."):
         return False
     if any(ch not in _ALLOWED_APP for ch in app):
         return False
@@ -74,10 +74,10 @@ def _validate_app(value, expected=None):
 
 def _validate_all(value):
     if not _schema_ok(value) or not isinstance(value.get("apps"), dict):
-        raise VersError("invalid vers.json")
+        raise VersError("invalid all.json")
     for key, record in value["apps"].items():
         if not isinstance(record, dict) or not valid_app(key) or record.get("app") != key:
-            raise VersError("invalid app entry in vers.json")
+            raise VersError("invalid app entry in all.json")
     return value
 
 
@@ -231,10 +231,10 @@ class VersClient:
         return self._fetch(app + "/" + encoded + ".txt", lambda raw: raw)[1]
 
     def get_raw_all(self):
-        return self._fetch("vers.json", lambda raw: _validate_all(_parse(raw)))[0]
+        return self._fetch("all.json", lambda raw: _validate_all(_parse(raw)))[0]
 
     def get_all(self):
-        return self._fetch("vers.json", lambda raw: _validate_all(_parse(raw)))[1]
+        return self._fetch("all.json", lambda raw: _validate_all(_parse(raw)))[1]
 
     def check(self, local_json):
         source = None

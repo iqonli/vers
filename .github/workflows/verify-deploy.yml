@@ -21,13 +21,13 @@
 # SOFTWARE.
 # by IQ Online Studio, github.com/iqonli/vers
 
-name: Verify mirror publisher
+name: Verify data and mirror tools
 
 on:
   push:
-    paths: ["tools/publish_mirrors.py", "tests/deploy/**", ".github/workflows/publish-mirrors.yml", ".github/workflows/verify-deploy.yml"]
+    paths: ["tools/publish_mirrors.py", "tests/deploy/**", "tests/data/**", "tools/build_database.py", "lib/python/**", "tools/check_sources.py", "tools/static_worker.js", "tests/data/worker.test.cjs", ".github/workflows/publish-mirrors.yml", ".github/workflows/verify-deploy.yml"]
   pull_request:
-    paths: ["tools/publish_mirrors.py", "tests/deploy/**", ".github/workflows/publish-mirrors.yml", ".github/workflows/verify-deploy.yml"]
+    paths: ["tools/publish_mirrors.py", "tests/deploy/**", "tests/data/**", "tools/build_database.py", "lib/python/**", "tools/check_sources.py", "tools/static_worker.js", "tests/data/worker.test.cjs", ".github/workflows/publish-mirrors.yml", ".github/workflows/verify-deploy.yml"]
   workflow_dispatch:
 
 permissions:
@@ -45,3 +45,8 @@ jobs:
         with:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests/deploy -v
+      - run: python -m unittest discover -s tests/data -v
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node tests/data/worker.test.cjs

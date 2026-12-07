@@ -50,7 +50,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path.startswith("/transport/"):
             c = TRANSPORT[int(path.split("/")[2])]
-            self.send(c["status"], c["all" if path.endswith("vers.json") else "app"])
+            self.send(c["status"], c["all" if path.endswith("all.json") else "app"])
         elif path == "/demo/ids.txt":
             self.send(200, Path(__file__).with_name("identifiers.json").read_text(encoding="utf-8"))
         elif path == "/demo/transport.txt":
@@ -64,7 +64,7 @@ class Handler(BaseHTTPRequestHandler):
             record = dict(schemaVer=1, app="demo", stamp="2024-01-01T00:00:00Z")
             if path.startswith("/fields/good/"):
                 record.update({"": "empty-key", "flag": False, "nil": None, "list": [False, None, {"a": 1}]})
-            if path.endswith("vers.json"):
+            if path.endswith("all.json"):
                 record.pop("schemaVer")
                 record = {"schemaVer":1,"apps":{"demo":record}}
             self.send(200, json.dumps(record))
@@ -74,11 +74,13 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
         elif path == "/bad/demo.json":
             self.send(200, '{"schemaVer":999,"app":"demo"}')
-        elif path == "/bad/vers.json":
+        elif path == "/bad/all.json":
             self.send(200, '{"schemaVer":999,"apps":{}}')
         elif path == "/demo.json":
             self.send(200, REMOTE_TEXT)
         elif path == "/vers.json":
+            self.send(200, '{"schemaVer":1,"app":"vers","verCode":7}')
+        elif path == "/all.json":
             self.send(200, ALL_TEXT)
         elif path == "/demo/name.txt":
             self.send(200, "Demo App TXT\n")
