@@ -13,6 +13,7 @@ foreach ($bad in @("", ".", "..", "Demo", "demo/", "con", "com1", "name.")) {
 $raw = Get-VersRawApp "demo"
 Assert ($raw.Contains('"schemaVer":1')) "raw app"
 $app = Get-VersApp "demo"
+Write-Host ("Parsed app object: " + (ConvertTo-Json -InputObject $app -Depth 10 -Compress))
 Assert ($app.name -eq "Demo App") "parsed app"
 Assert ((Get-VersField "demo" "note") -eq "from-json") "JSON field"
 Assert ((Get-VersFieldText "demo" "note") -eq ("plain text; not JSON" + [char]10)) "plain TXT"
