@@ -109,13 +109,14 @@ function Get-VersRawApp([string]$Id) {
 }
 function Get-VersApp([string]$Id) {
     $fetched = Get-VersAppInternal $Id
-    $value = ConvertFrom-VersObject $fetched.Raw
-    return $value
+    $value = ConvertFrom-Json -InputObject ([string]$fetched.Raw) -ErrorAction Stop
+    if ($null -eq $value -or $value -isnot [pscustomobject]) { throw "invalid app JSON" }
+    Write-Output -NoEnumerate $value
 }
 
 function Get-VersField([string]$Id, [string]$Name) {
     $fetched = Get-VersAppInternal $Id $Name
-    $value = ConvertFrom-VersObject $fetched.Raw
+    $value = ConvertFrom-Json -InputObject ([string]$fetched.Raw) -ErrorAction Stop
     $property = $value.PSObject.Properties | Where-Object { $_.Name -ceq $Name } | Select-Object -First 1
     if ($null -eq $property) { throw "field not found: $Name" }
     return $property.Value
@@ -134,8 +135,8 @@ function Get-VersRawAll() {
 }
 function Get-VersAll() {
     $fetched = Invoke-VersFetch "vers.json" { param($raw) Assert-VersAll $raw | Out-Null; return $raw }
-    $value = ConvertFrom-VersObject $fetched.Raw
-    return $value
+    $value = ConvertFrom-Json -InputObject ([string]$fetched.Raw) -ErrorAction Stop
+    Write-Output -NoEnumerate $value
 }
 
 function Get-VersDecimalCompare([string]$A, [string]$B) {
@@ -257,7 +258,7 @@ function Test-VersUpdate([string]$Json) {
         $local = ConvertFrom-VersObject $Json
         Assert-VersApp $local | Out-Null
         $fetched = Get-VersAppInternal ([string]$local.app)
-        $source = $fetched.Source; $remote = ConvertFrom-VersObject $fetched.Raw
+        $source = $fetched.Source; $remote = ConvertFrom-Json -InputObject ([string]$fetched.Raw) -ErrorAction Stop
         $cmp = Compare-VersRecords $local $remote
         $status = if ($cmp.Value -gt 0) { "UPDATE" } elseif ($cmp.Value -lt 0) { "OLDER" } else { "SAME" }
         return [pscustomobject]@{ Status = $status; ComparedBy = $cmp.Field; Source = $source; Remote = $remote; Error = $null }
