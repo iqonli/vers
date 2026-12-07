@@ -19,6 +19,7 @@ Write-Host ("FETCHED_TYPE=" + $fetchedDebug.GetType().FullName + " RAW_TYPE=" + 
 $parsedDebug = ConvertFrom-Json -InputObject ([string]$fetchedDebug.Raw)
 Write-Host ("PARSED_TYPE=" + $parsedDebug.GetType().FullName + " PARSED_NAME=[" + $parsedDebug.name + "]")
 Write-Host ("COMMAND_TYPE=" + (Get-Command Get-VersApp).CommandType + " COMMAND_SOURCE=" + (Get-Command Get-VersApp).Source)
+Write-Host ("COMMAND_DEFINITION=" + ((Get-Command Get-VersApp).Definition -replace "\s+"," "))
 $app = Get-VersApp "demo"
 Write-Host ("APP_TYPE=" + $app.GetType().FullName + " PROPS=" + ($app.PSObject.Properties.Name -join ",") + " NAME=[" + $app.name + "]")
 Assert ($app.name -eq "Demo App") "parsed app"
