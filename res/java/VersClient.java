@@ -77,13 +77,14 @@ public final class VersClient {
     private static JsonObject validateAll(String raw) {
         JsonObject root = parseObject(raw);
         JsonElement schema = root.get("schemaVer"), appsValue = root.get("apps");
-        if (schema == null || !schema.isJsonPrimitive() || !schema.getAsString().equals("1") ||
-            appsValue == null || !appsValue.isJsonObject()) throw new IllegalArgumentException("invalid vers.json");
+        if (schema == null || !schema.isJsonPrimitive() || !schema.getAsJsonPrimitive().isNumber() ||
+            !schema.getAsString().equals("1") || appsValue == null || !appsValue.isJsonObject()) throw new IllegalArgumentException("invalid vers.json");
         for (Map.Entry<String, JsonElement> entry : appsValue.getAsJsonObject().entrySet()) {
             if (!validApp(entry.getKey()) || !entry.getValue().isJsonObject())
                 throw new IllegalArgumentException("invalid app entry in vers.json");
             JsonElement app = entry.getValue().getAsJsonObject().get("app");
-            if (app == null || !app.isJsonPrimitive() || !entry.getKey().equals(app.getAsString()))
+            if (app == null || !app.isJsonPrimitive() || !app.getAsJsonPrimitive().isString() ||
+                !entry.getKey().equals(app.getAsString()))
                 throw new IllegalArgumentException("invalid app entry in vers.json");
         }
         return root;
@@ -228,7 +229,7 @@ public final class VersClient {
         JsonElement a = local.get(field), b = remote.get(field);
         if (field.equals("verCode")) return integerValue(b).compareTo(integerValue(a));
         if (field.equals("verDate")) return Long.compare(dateValue(b), dateValue(a));
-        return versionCompare(a.getAsString(), b.getAsString());
+        return -versionCompare(a.getAsString(), b.getAsString());
     }
 
     public Result check(String localJson) {

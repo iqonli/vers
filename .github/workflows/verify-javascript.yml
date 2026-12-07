@@ -1,0 +1,22 @@
+name: Verify JavaScript
+on:
+  push:
+    paths: ["res/javascript/**", "tests/javascript/**", ".github/workflows/verify-javascript.yml"]
+  pull_request:
+    paths: ["res/javascript/**", "tests/javascript/**", ".github/workflows/verify-javascript.yml"]
+  workflow_dispatch:
+
+jobs:
+  node:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: \${{ matrix.node-version }}
+      - name: Run browser-compatible client integration tests
+        run: node tests/javascript/vers.test.cjs

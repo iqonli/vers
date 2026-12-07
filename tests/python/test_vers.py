@@ -1,0 +1,65 @@
+import json
+import os
+import sys
+import unittest
+
+sys.path.insert(0, os.path.abspath("res/python"))
+from vers import VersClient, VersError, valid_app
+
+BASE = os.environ.get("VERS_TEST_URL", "http://127.0.0.1:8765")
+CLIENT = VersClient([BASE + "/bad", BASE], timeout=2)
+REMOTE = {
+    "schemaVer": 1, "app": "demo", "name": "Demo App", "verCode": 2,
+    "verDate": "2026-12-07", "verName": "1.2-3+4_5",
+    "verFull": "1.10.0_2", "note": "from-json"
+}
+
+class VersTests(unittest.TestCase):
+    def test_identifier_validation(self):
+        self.assertTrue(valid_app("demo.app_1"))
+        for value in ("", ".", "..", "Demo", "demo/", "con", "com1", "name."):
+            self.assertFalse(valid_app(value))
+
+    def test_fetch_interfaces_and_fallback(self):
+        self.assertEqual(CLIENT.get_app("demo"), REMOTE)
+        self.assertEqual(CLIENT.get_raw_app("demo"), json.dumps(REMOTE, separators=(",", ":")))
+        self.assertEqual(CLIENT.get_field("demo", "note"), "from-json")
+        self.assertEqual(CLIENT.get_field_text("demo", "note"), "plain text; not JSON\n")
+        self.assertEqual(CLIENT.get_field_text("demo", "empty"), "")
+        self.assertEqual(CLIENT.get_all()["apps"]["demo"]["app"], "demo")
+        self.assertIn('"schemaVer":1', CLIENT.get_raw_all())
+
+    def test_version_direction_and_priority(self):
+        local = dict(REMOTE, verCode=1, verDate="1900-01-01", verFull="0")
+        result = CLIENT.check(json.dumps(local))
+        self.assertEqual((result["status"], result["comparedBy"]), ("UPDATE", "verCode"))
+        local["verCode"] = 3
+        self.assertEqual(CLIENT.check(json.dumps(local))["status"], "OLDER")
+        local["verCode"] = 2
+        self.assertEqual(CLIENT.check(json.dumps(local))["status"], "SAME")
+
+    def test_fallback_fields_and_separator_order(self):
+        local = {"schemaVer": 1, "app": "demo", "verCode": -1,
+                 "verDate": "invalid", "verName": "1.2+3-4_5", "verFull": "1.9.0_1"}
+        result = CLIENT.check(json.dumps(local))
+        self.assertEqual((result["status"], result["comparedBy"]), ("UPDATE", "verFull"))
+        local["verFull"] = "1.11.0_1"
+        result = CLIENT.check(json.dumps(local))
+        self.assertEqual((result["status"], result["comparedBy"]), ("OLDER", "verFull"))
+
+    def test_date_offset_and_incomparable(self):
+        local = {"schemaVer": 1, "app": "demo", "verCode": -1,
+                 "verDate": "2026-12-07T01:00:00+01:00"}
+        result = CLIENT.check(json.dumps(local))
+        self.assertEqual((result["status"], result["comparedBy"]), ("SAME", "verDate"))
+        result = CLIENT.check('{"schemaVer":1,"app":"demo"}')
+        self.assertEqual(result["status"], "ERROR")
+        self.assertIsNotNone(result["source"])
+
+    def test_invalid_input(self):
+        with self.assertRaises(VersError):
+            CLIENT.get_app("../demo")
+        self.assertEqual(CLIENT.check("{}")["status"], "ERROR")
+
+if __name__ == "__main__":
+    unittest.main()

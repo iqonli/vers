@@ -1,0 +1,66 @@
+package vers
+
+import (
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+)
+
+const remoteJSON = `{"schemaVer":1,"app":"demo","name":"Demo App","verCode":2,"verDate":"2026-12-07","verName":"1.2-3+4_5","verFull":"1.10.0_2","note":"from-json"}`
+
+func testServer() *httptest.Server {
+	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/bad/demo.json":
+			w.Write([]byte(`{"schemaVer":999,"app":"demo"}`))
+		case "/bad/vers.json":
+			w.Write([]byte(`{"schemaVer":999,"apps":{}}`))
+		case "/demo.json":
+			w.Write([]byte(remoteJSON))
+		case "/vers.json":
+			w.Write([]byte(`{"schemaVer":1,"apps":{"demo":{"app":"demo","name":"Demo App","verCode":2}}}`))
+		case "/demo/note.txt":
+			w.Write([]byte("plain text; not JSON
+"))
+		case "/demo/empty.txt":
+		case "/demo/name.txt":
+			w.Write([]byte("Demo App TXT
+"))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+}
+
+func TestClientEndToEnd(t *testing.T) {
+	server := testServer()
+	defer server.Close()
+	c := NewClient([]string{server.URL + "/bad", server.URL}, 2*time.Second)
+	if _, err := c.GetRawApp("demo"); err != nil { t.Fatal(err) }
+	app, err := c.GetApp("demo")
+	if err != nil || app["name"] != "Demo App" { t.Fatalf("GetApp: %v %v", app, err) }
+	field, err := c.GetField("demo", "note")
+	if err != nil || field != "from-json" { t.Fatalf("GetField: %v %v", field, err) }
+	text, err := c.GetFieldText("demo", "note")
+	if err != nil || text != "plain text; not JSON
+" { t.Fatalf("GetFieldText: %q %v", text, err) }
+	empty, err := c.GetFieldText("demo", "empty")
+	if err != nil || empty != "" { t.Fatalf("empty TXT: %q %v", empty, err) }
+	all, err := c.GetAll()
+	if err != nil || all["apps"] == nil { t.Fatalf("GetAll: %v %v", all, err) }
+	if _, err = c.GetRawAll(); err != nil { t.Fatal(err) }
+
+	local := `{"schemaVer":1,"app":"demo","verCode":1,"verDate":"1900-01-01","verFull":"0"}`
+	result := c.Check(local)
+	if result.Status != "UPDATE" || result.ComparedBy != "verCode" { t.Fatalf("priority: %+v", result) }
+	result = c.Check(`{"schemaVer":1,"app":"demo","verCode":3}`)
+	if result.Status != "OLDER" { t.Fatalf("older: %+v", result) }
+	result = c.Check(`{"schemaVer":1,"app":"demo","verCode":-1,"verDate":"invalid","verName":"1.2+3-4_5","verFull":"1.9.0_1"}`)
+	if result.Status != "UPDATE" || result.ComparedBy != "verFull" { t.Fatalf("fallback: %+v", result) }
+	result = c.Check(`{"schemaVer":1,"app":"demo","verCode":-1,"verDate":"2026-12-07T01:00:00+01:00"}`)
+	if result.Status != "SAME" || result.ComparedBy != "verDate" { t.Fatalf("date: %+v", result) }
+	result = c.Check(`{"schemaVer":1,"app":"demo"}`)
+	if result.Status != "ERROR" || result.Source != server.URL { t.Fatalf("incomparable: %+v", result) }
+	if ValidApp("../demo") { t.Fatal("accepted traversal app") }
+}

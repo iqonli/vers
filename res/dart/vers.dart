@@ -254,7 +254,7 @@ class VersClient {
         if (da != null && db != null) return (db.compareTo(da).sign, field);
       } else if (a is String && b is String) {
         final cmp = _versionCompare(a, b);
-        if (cmp != null) return (cmp, field);
+        if (cmp != null) return (-cmp, field);
       }
     }
     throw VersException('no comparable version field');

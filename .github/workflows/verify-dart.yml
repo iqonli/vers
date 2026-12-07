@@ -1,0 +1,22 @@
+name: Verify Dart
+on:
+  push:
+    paths: ["res/dart/**", "tests/dart/**", ".github/workflows/verify-dart.yml"]
+  pull_request:
+    paths: ["res/dart/**", "tests/dart/**", ".github/workflows/verify-dart.yml"]
+  workflow_dispatch:
+
+jobs:
+  dart:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dart-lang/setup-dart@v1
+        with:
+          sdk: stable
+      - name: Resolve Dart dependencies
+        working-directory: tests/dart
+        run: dart pub get
+      - name: Run Dart client integration tests
+        working-directory: tests/dart
+        run: dart --enable-asserts run test/vers_test.dart

@@ -1,0 +1,33 @@
+name: Verify CMD wrapper
+on:
+  push:
+    paths: ["res/cmd/**", "res/powershell/**", "tests/mock_server.py", ".github/workflows/verify-cmd.yml"]
+  pull_request:
+    paths: ["res/cmd/**", "res/powershell/**", "tests/mock_server.py", ".github/workflows/verify-cmd.yml"]
+  workflow_dispatch:
+
+jobs:
+  cmd:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start local fixture server
+        shell: powershell
+        run: |
+          $process = Start-Process -FilePath python -ArgumentList "tests/mock_server.py" -PassThru -WindowStyle Hidden
+          for ($i = 0; $i -lt 30; $i++) {
+            try { Invoke-WebRequest http://127.0.0.1:8765/demo.json -UseBasicParsing | Out-Null; break }
+            catch { Start-Sleep -Seconds 1 }
+          }
+          if ($process.HasExited) { throw "Mock server exited unexpectedly" }
+      - name: Exercise CMD entry point
+        shell: powershell
+        run: |
+          $output = cmd /c "res\cmd\vers.cmd -Command app -App demo -Sources http://127.0.0.1:8765"
+          if ($LASTEXITCODE -ne 0) { throw "CMD wrapper failed with exit code $LASTEXITCODE" }
+          $data = $output | ConvertFrom-Json
+          if ($data.app -ne "demo" -or $data.name -ne "Demo App") { throw "Unexpected CMD wrapper output" }
+          Write-Host "CMD wrapper: PASS"

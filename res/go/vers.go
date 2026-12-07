@@ -234,7 +234,7 @@ func CompareVersions(local, remote map[string]interface{}) (int, string, error) 
 			if oka && okb { if db.After(da) { return 1, field, nil }; if db.Before(da) { return -1, field, nil }; return 0, field, nil }
 		default:
 			sa, oka := a.(string); sb, okb := b.(string)
-			if oka && okb { if result, valid := versionCompare(sa, sb); valid { return result, field, nil } }
+			if oka && okb { if result, valid := versionCompare(sa, sb); valid { return -result, field, nil } }
 		}
 	}
 	return 0, "", errors.New("no comparable version field")

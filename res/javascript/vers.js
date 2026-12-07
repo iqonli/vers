@@ -138,7 +138,8 @@
                 var da = dateValue(a), db = dateValue(b);
                 if (da !== null && db !== null) result = db === da ? 0 : db > da ? 1 : -1;
             } else {
-                result = versionCompare(a, b);
+                var nameResult = versionCompare(a, b);
+                result = nameResult === null ? null : -nameResult;
             }
             if (result !== null) return { value: result, field: field };
         }

@@ -1,0 +1,23 @@
+name: Verify Go
+on:
+  push:
+    paths: ["res/go/**", ".github/workflows/verify-go.yml"]
+  pull_request:
+    paths: ["res/go/**", ".github/workflows/verify-go.yml"]
+  workflow_dispatch:
+
+jobs:
+  go:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        go-version: ["1.20.x", "1.23.x"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: \${{ matrix.go-version }}
+      - name: Run package tests and HTTP integration tests
+        working-directory: res/go
+        run: go test -v ./...

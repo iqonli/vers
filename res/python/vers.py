@@ -136,7 +136,7 @@ def compare_versions(local, remote):
         else:
             result = _version_cmp(a, b)
             if result is not None:
-                return result, field
+                return -result, field
     raise VersError("no comparable version field")
 
 

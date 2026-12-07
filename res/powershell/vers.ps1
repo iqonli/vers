@@ -157,7 +157,8 @@ function Compare-VersUnicode([string]$A, [string]$B) {
 
 function Compare-VersName([string]$A, [string]$B) {
     if ($A -cnotmatch "^[0-9.+_-]*$" -or $B -cnotmatch "^[0-9.+_-]*$") {
-        return Compare-VersUnicode $A $B
+        $unicodeResult = Compare-VersUnicode $A $B
+        return -$unicodeResult
     }
     $oa = Get-VersSeparatorOrder $A
     $ob = Get-VersSeparatorOrder $B

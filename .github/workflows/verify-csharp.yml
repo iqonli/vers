@@ -1,0 +1,27 @@
+name: Verify C#
+on:
+  push:
+    paths: ["res/csharp/**", "tests/csharp/**", "tests/mock_server.py", ".github/workflows/verify-csharp.yml"]
+  pull_request:
+    paths: ["res/csharp/**", "tests/csharp/**", "tests/mock_server.py", ".github/workflows/verify-csharp.yml"]
+  workflow_dispatch:
+
+jobs:
+  dotnet:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start local fixture server
+        run: |
+          python tests/mock_server.py >/tmp/vers-mock.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/demo.json >/dev/null && exit 0; sleep 1; done
+          cat /tmp/vers-mock.log
+          exit 1
+      - name: Compile and test .NET client
+        run: dotnet run --project tests/csharp/VersTest.csproj --configuration Release

@@ -114,7 +114,7 @@ public:
         if (!valid_app(app) || field.empty() || field.find('/') != std::string::npos ||
             field.find('\\') != std::string::npos) throw std::runtime_error("invalid app or field name");
         return fetch(app + "/" + url_escape(field) + ".txt",
-            [](const std::string& raw) { return json(raw); }).raw;
+            [](const std::string&) { return json(); }).raw;
     }
 
     std::string getRawAll() const {
@@ -345,7 +345,7 @@ private:
             } else if (local[name].is_string() && remote[name].is_string()) {
                 bool comparable = false;
                 int result = version_compare(local[name].get<std::string>(), remote[name].get<std::string>(), comparable);
-                if (comparable) { field = name; return result; }
+                if (comparable) { field = name; return -result; }
             }
         }
         throw std::runtime_error("no comparable version field");

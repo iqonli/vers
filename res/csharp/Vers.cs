@@ -61,7 +61,8 @@ namespace IQOnlineStudio.Vers
             JToken schema = value["schemaVer"];
             if (schema == null || schema.Type != JTokenType.Integer || schema.Value<int>() != SchemaVersion)
                 throw new Exception("unsupported or missing schemaVer");
-            string app = value["app"] == null ? null : value["app"].Value<string>();
+            JToken appToken = value["app"];
+            string app = appToken != null && appToken.Type == JTokenType.String ? appToken.Value<string>() : null;
             if (!ValidApp(app) || (expected != null && app != expected))
                 throw new Exception("invalid or mismatched app");
             return value;
@@ -120,13 +121,15 @@ namespace IQOnlineStudio.Vers
         private JObject FetchApp(string app, string requiredField, out string source, out string raw)
         {
             if (!ValidApp(app)) throw new Exception("invalid app identifier");
+            string capturedRaw = null;
             JObject value = Fetch(app + ".json", text => {
                 JObject parsed = ParseApp(text, app);
                 if (requiredField != null && parsed.Property(requiredField, StringComparison.Ordinal) == null)
                     throw new Exception("field not found");
-                raw = text;
+                capturedRaw = text;
                 return parsed;
             }, out source);
+            raw = capturedRaw;
             return value;
         }
 
@@ -276,7 +279,7 @@ namespace IQOnlineStudio.Vers
                 else if (a.Type == JTokenType.String && b.Type == JTokenType.String)
                 {
                     int? cmp = VersionCompare(a.Value<string>(), b.Value<string>());
-                    if (cmp.HasValue) { field = name; return cmp.Value; }
+                    if (cmp.HasValue) { field = name; return -cmp.Value; }
                 }
             }
             field = null;

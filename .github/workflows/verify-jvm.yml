@@ -1,0 +1,31 @@
+name: Verify Java and Kotlin
+on:
+  push:
+    paths: ["res/java/**", "res/kotlin/**", "tests/jvm/**", ".github/workflows/verify-jvm.yml"]
+  pull_request:
+    paths: ["res/java/**", "res/kotlin/**", "tests/jvm/**", ".github/workflows/verify-jvm.yml"]
+  workflow_dispatch:
+
+jobs:
+  jvm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.12"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Start local fixture server
+        run: |
+          python tests/mock_server.py >/tmp/vers-mock.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/demo.json >/dev/null && exit 0; sleep 1; done
+          cat /tmp/vers-mock.log
+          exit 1
+      - name: Compile Java and Kotlin and run integration tests
+        run: gradle -p tests/jvm run --no-daemon

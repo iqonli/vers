@@ -5,8 +5,10 @@ import com.google.gson.JsonObject
 
 /** Kotlin convenience wrapper around the shared Java implementation. */
 class VersKotlinClient(
-    private val delegate: VersClient = VersClient()
+    sources: List<String>? = null,
+    timeoutMillis: Int = 5000
 ) {
+    private val delegate = VersClient(sources, timeoutMillis)
     @Throws(Exception::class)
     fun getRawApp(app: String): String = delegate.getRawApp(app)
 

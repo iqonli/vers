@@ -1,0 +1,27 @@
+name: Verify C++
+on:
+  push:
+    paths: ["res/cpp/**", "tests/cpp/**", "tests/mock_server.py", ".github/workflows/verify-cpp.yml"]
+  pull_request:
+    paths: ["res/cpp/**", "tests/cpp/**", "tests/mock_server.py", ".github/workflows/verify-cpp.yml"]
+  workflow_dispatch:
+
+jobs:
+  cpp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install compiler and dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y g++ libcurl4-openssl-dev nlohmann-json3-dev pkg-config
+      - name: Start local fixture server
+        run: |
+          python3 tests/mock_server.py >/tmp/vers-mock.log 2>&1 &
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/demo.json >/dev/null && exit 0; sleep 1; done
+          cat /tmp/vers-mock.log
+          exit 1
+      - name: Compile C++11 client
+        run: g++ -std=c++11 -Wall -Wextra -pedantic tests/cpp/vers_test.cpp $(pkg-config --cflags --libs libcurl) -o /tmp/vers-cpp-test
+      - name: Run integration tests
+        run: /tmp/vers-cpp-test
