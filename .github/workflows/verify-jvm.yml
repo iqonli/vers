@@ -1,4 +1,5 @@
 name: Verify Java and Kotlin
+# Cross-language verification sweep: run this client independently.
 on:
   push:
     paths: ["res/java/**", "res/kotlin/**", "tests/jvm/**", ".github/workflows/verify-jvm.yml"]

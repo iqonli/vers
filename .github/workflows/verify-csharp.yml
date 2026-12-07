@@ -1,4 +1,5 @@
 name: Verify C#
+# Cross-language verification sweep: run this client independently.
 on:
   push:
     paths: ["res/csharp/**", "tests/csharp/**", "tests/mock_server.py", ".github/workflows/verify-csharp.yml"]

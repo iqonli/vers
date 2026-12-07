@@ -1,4 +1,5 @@
 name: Verify Python
+# Cross-language verification sweep: run this client independently.
 on:
   push:
     paths: ["res/python/**", "tests/python/**", ".github/workflows/verify-python.yml"]
