@@ -109,7 +109,8 @@ function Get-VersRawApp([string]$Id) {
 }
 function Get-VersApp([string]$Id) {
     $fetched = Get-VersAppInternal $Id
-    return ConvertFrom-VersObject $fetched.Raw
+    $value = ConvertFrom-VersObject $fetched.Raw
+    return $value
 }
 
 function Get-VersField([string]$Id, [string]$Name) {
@@ -133,7 +134,8 @@ function Get-VersRawAll() {
 }
 function Get-VersAll() {
     $fetched = Invoke-VersFetch "vers.json" { param($raw) Assert-VersAll $raw | Out-Null; return $raw }
-    return ConvertFrom-VersObject $fetched.Raw
+    $value = ConvertFrom-VersObject $fetched.Raw
+    return $value
 }
 
 function Get-VersDecimalCompare([string]$A, [string]$B) {

@@ -4,6 +4,7 @@
 using System;
 using System.Collections.Generic;
 using System.Globalization;
+using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Numerics;
@@ -56,9 +57,16 @@ namespace IQOnlineStudio.Vers
             return true;
         }
 
+        private static JObject ParseObject(string raw)
+        {
+            using (var text = new StringReader(raw))
+            using (var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None })
+                return JObject.Load(reader);
+        }
+
         private static JObject ParseApp(string raw, string expected = null)
         {
-            JObject value = JObject.Parse(raw);
+            JObject value = ParseObject(raw);
             JToken schema = value["schemaVer"];
             if (schema == null || schema.Type != JTokenType.Integer || schema.Value<int>() != SchemaVersion)
                 throw new Exception("unsupported or missing schemaVer");
@@ -304,7 +312,7 @@ namespace IQOnlineStudio.Vers
             JObject remote = null;
             try
             {
-                JObject local = JObject.Parse(localJson);
+                JObject local = ParseObject(localJson);
                 ParseApp(local.ToString(Formatting.None));
                 remote = FetchApp(local["app"].Value<string>(), null, out source, out _);
                 string field;

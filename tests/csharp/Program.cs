@@ -1,5 +1,4 @@
 using IQOnlineStudio.Vers;
-using System.Reflection;
 using Newtonsoft.Json.Linq;
 
 static void Assert(bool value, string message)
@@ -7,22 +6,7 @@ static void Assert(bool value, string message)
     if (!value) throw new Exception("ASSERT: " + message);
 }
 
-var dateMethod = typeof(VersClient).GetMethod("DateValue", BindingFlags.NonPublic | BindingFlags.Static)!;
-var parsedRemoteDate = dateMethod.Invoke(null, new object[] { JValue.CreateString("2026-12-07") });
-var parsedLocalDate = dateMethod.Invoke(null, new object[] { JValue.CreateString("2026-12-07T01:00:00+01:00") });
-Console.WriteLine("Date parser: " + (parsedRemoteDate ?? "null") + " / " + (parsedLocalDate ?? "null"));
-Assert(parsedRemoteDate != null && parsedLocalDate != null && parsedRemoteDate.Equals(parsedLocalDate), "date parser normalization");
-
 var baseUrl = "http://127.0.0.1:8765";
-var debugClient = new VersClient(new[] { baseUrl }, 2);
-var debugRemote = debugClient.GetApp("demo");
-var debugLocal = JObject.Parse("""{"schemaVer":1,"app":"demo","verCode":-1,"verDate":"2026-12-07T01:00:00+01:00"}""");
-Console.WriteLine("Remote date token: " + debugRemote["verDate"] + " type=" + debugRemote["verDate"]?.Type);
-Console.WriteLine("Local date token: " + debugLocal["verDate"] + " type=" + debugLocal["verDate"]?.Type);
-var compareMethod = typeof(VersClient).GetMethod("CompareVersions", BindingFlags.NonPublic | BindingFlags.Static)!;
-var compareArgs = new object?[] { debugLocal, debugRemote, null };
-try { var debugCompare = compareMethod.Invoke(null, compareArgs); Console.WriteLine("CompareVersions: " + debugCompare + " field=" + compareArgs[2]); }
-catch (TargetInvocationException ex) { Console.WriteLine("CompareVersions exception: " + ex.InnerException); }
 var client = new VersClient(new[] { baseUrl + "/bad", baseUrl }, 2);
 Assert(VersClient.ValidApp("demo.app_1"), "valid app");
 foreach (var bad in new[] { "", ".", "..", "Demo", "demo/", "con", "com1", "name." })
