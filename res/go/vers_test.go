@@ -41,8 +41,7 @@ func TestClientEndToEnd(t *testing.T) {
 	field, err := c.GetField("demo", "note")
 	if err != nil || field != "from-json" { t.Fatalf("GetField: %v %v", field, err) }
 	text, err := c.GetFieldText("demo", "note")
-	if err != nil || text != "plain text; not JSON
-" { t.Fatalf("GetFieldText: %q %v", text, err) }
+	if err != nil || text != "plain text; not JSON\n" { t.Fatalf("GetFieldText: %q %v", text, err) }
 	empty, err := c.GetFieldText("demo", "empty")
 	if err != nil || empty != "" { t.Fatalf("empty TXT: %q %v", empty, err) }
 	all, err := c.GetAll()

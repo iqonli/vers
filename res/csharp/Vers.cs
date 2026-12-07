@@ -230,17 +230,37 @@ namespace IQOnlineStudio.Vers
         {
             if (token == null || token.Type != JTokenType.String) return null;
             string s = token.Value<string>();
-            DateTimeOffset parsed;
-            DateTimeStyles styles = DateTimeStyles.AssumeUniversal | DateTimeStyles.AdjustToUniversal;
-            if (DateTimeOffset.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, styles, out parsed))
-                return parsed;
-            string[] formats = {
-                "yyyy-MM-dd'T'HH:mm:ss'Z'",
-                "yyyy-MM-dd'T'HH:mm:sszzz"
-            };
-            if (DateTimeOffset.TryParseExact(s, formats, CultureInfo.InvariantCulture, styles, out parsed))
-                return parsed;
-            return null;
+            DateTime date;
+            if (Regex.IsMatch(s, @"^\d{4}-\d{2}-\d{2}$"))
+            {
+                if (!DateTime.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+                    return null;
+                return new DateTimeOffset(DateTime.SpecifyKind(date, DateTimeKind.Unspecified), TimeSpan.Zero);
+            }
+
+            Match m = Regex.Match(s, @"^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|([+-])(\d{2}):(\d{2}))$");
+            if (!m.Success || !DateTime.TryParseExact(m.Groups[1].Value, "yyyy-MM-dd",
+                CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) return null;
+            int hour = Int32.Parse(m.Groups[2].Value);
+            int minute = Int32.Parse(m.Groups[3].Value);
+            int second = Int32.Parse(m.Groups[4].Value);
+            if (hour > 23 || minute > 59 || second > 59) return null;
+
+            int offsetMinutes = 0;
+            if (m.Groups[5].Value != "Z")
+            {
+                int offsetHour = Int32.Parse(m.Groups[7].Value);
+                int offsetMinute = Int32.Parse(m.Groups[8].Value);
+                if (offsetHour > 14 || offsetMinute > 59 || (offsetHour == 14 && offsetMinute != 0))
+                    return null;
+                int sign = m.Groups[6].Value == "+" ? 1 : -1;
+                offsetMinutes = sign * (offsetHour * 60 + offsetMinute);
+            }
+
+            DateTime local = DateTime.SpecifyKind(date.AddHours(hour).AddMinutes(minute).AddSeconds(second),
+                DateTimeKind.Unspecified);
+            try { return new DateTimeOffset(local, TimeSpan.FromMinutes(offsetMinutes)); }
+            catch (ArgumentException) { return null; }
         }
 
         private static BigInteger? IntegerValue(JToken token)

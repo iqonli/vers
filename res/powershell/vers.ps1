@@ -92,18 +92,15 @@ function Invoke-VersFetch([string]$Path, [scriptblock]$Validator, [object[]]$Val
 
 function Get-VersAppInternal([string]$Id, [string]$RequiredField = $null) {
     if (-not (Test-VersApp $Id)) { throw "invalid app identifier" }
-    $expectedId = $Id
-    $requiredField = $RequiredField
-    $validator = {
-        param($raw)
+    return Invoke-VersFetch -Path ($Id + ".json") -Validator {
+        param($raw, $expectedId, $requiredField)
         $value = ConvertFrom-VersObject $raw
         Assert-VersApp $value $expectedId | Out-Null
-        if ($null -ne $requiredField -and @($value.PSObject.Properties.Name) -cnotcontains $requiredField) {
+        if (-not [string]::IsNullOrEmpty([string]$requiredField) -and @($value.PSObject.Properties.Name) -cnotcontains $requiredField) {
             throw "field not found: $requiredField"
         }
         return $value
-    }.GetNewClosure()
-    return Invoke-VersFetch ($Id + ".json") $validator
+    } -ValidatorArguments @($Id, $RequiredField)
 }
 
 function Get-VersRawApp([string]$Id) { return (Get-VersAppInternal $Id).Raw }
