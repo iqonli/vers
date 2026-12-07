@@ -17,11 +17,11 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - name: Start local fixture server
+      - name: Compile and test .NET client
         run: |
           python tests/mock_server.py >/tmp/vers-mock.log 2>&1 &
-          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/demo.json >/dev/null && exit 0; sleep 1; done
-          cat /tmp/vers-mock.log
-          exit 1
-      - name: Compile and test .NET client
-        run: dotnet run --project tests/csharp/VersTest.csproj --configuration Release
+          server_pid=$!
+          trap 'kill "$server_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/demo.json >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:8765/demo.json >/dev/null || { cat /tmp/vers-mock.log; exit 1; }
+          dotnet run --project tests/csharp/VersTest.csproj --configuration Release

@@ -39,14 +39,18 @@ function ConvertFrom-VersObject([string]$Raw) {
 }
 
 function Test-VersSchema($Value) {
-    if ($null -eq $Value.schemaVer) { return $false }
-    if ($Value.schemaVer -is [double] -or $Value.schemaVer -is [single]) { return $false }
+    if ($null -eq $Value.schemaVer -or $Value.schemaVer -is [bool]) { return $false }
+    if ($Value.schemaVer -isnot [byte] -and $Value.schemaVer -isnot [int16] -and
+        $Value.schemaVer -isnot [int32] -and $Value.schemaVer -isnot [int64] -and
+        $Value.schemaVer -isnot [uint16] -and $Value.schemaVer -isnot [uint32] -and
+        $Value.schemaVer -isnot [uint64]) { return $false }
     return ([string]$Value.schemaVer -ceq "1")
 }
 
 function Assert-VersApp($Value, [string]$Expected = $null) {
     if (-not (Test-VersSchema $Value)) { throw "unsupported or missing schemaVer" }
-    if (-not (Test-VersApp ([string]$Value.app)) -or ($null -ne $Expected -and $Value.app -cne $Expected)) {
+    if ($Value.app -isnot [string] -or -not (Test-VersApp $Value.app) -or
+        ($null -ne $Expected -and $Value.app -cne $Expected)) {
         throw "invalid or mismatched app"
     }
     return $Value
@@ -59,7 +63,9 @@ function Assert-VersAll([string]$Raw) {
     }
     foreach ($property in $value.apps.PSObject.Properties) {
         if (-not (Test-VersApp $property.Name) -or $property.Value -isnot [pscustomobject] -or
-            $property.Value.app -cne $property.Name) { throw "invalid app entry in vers.json" }
+            $property.Value.app -isnot [string] -or $property.Value.app -cne $property.Name) {
+            throw "invalid app entry in vers.json"
+        }
     }
     return $value
 }
@@ -70,12 +76,12 @@ function Invoke-VersRequest([string]$Url) {
     return [string]$response.Content
 }
 
-function Invoke-VersFetch([string]$Path, [scriptblock]$Validator) {
+function Invoke-VersFetch([string]$Path, [scriptblock]$Validator, [object[]]$ValidatorArguments = @()) {
     $errors = New-Object System.Collections.Generic.List[string]
     foreach ($source in $script:VersSources) {
         try {
             $raw = Invoke-VersRequest ($source + "/" + $Path.TrimStart('/'))
-            $value = & $Validator $raw
+            $value = & $Validator $raw @ValidatorArguments
             return [pscustomobject]@{ Raw = $raw; Value = $value; Source = $source }
         } catch {
             $errors.Add($source + ": " + $_.Exception.Message)
@@ -87,14 +93,14 @@ function Invoke-VersFetch([string]$Path, [scriptblock]$Validator) {
 function Get-VersAppInternal([string]$Id, [string]$RequiredField = $null) {
     if (-not (Test-VersApp $Id)) { throw "invalid app identifier" }
     return Invoke-VersFetch ($Id + ".json") {
-        param($raw)
+        param($raw, $expectedId, $requiredField)
         $value = ConvertFrom-VersObject $raw
-        Assert-VersApp $value $Id | Out-Null
-        if ($null -ne $RequiredField -and $null -eq $value.PSObject.Properties[$RequiredField]) {
-            throw "field not found"
+        Assert-VersApp $value $expectedId | Out-Null
+        if ($null -ne $requiredField -and @($value.PSObject.Properties.Name) -cnotcontains $requiredField) {
+            throw "field not found: $requiredField"
         }
         return $value
-    }
+    } @($Id, $RequiredField)
 }
 
 function Get-VersRawApp([string]$Id) { return (Get-VersAppInternal $Id).Raw }
@@ -102,7 +108,9 @@ function Get-VersApp([string]$Id) { return (Get-VersAppInternal $Id).Value }
 
 function Get-VersField([string]$Id, [string]$Name) {
     $fetched = Get-VersAppInternal $Id $Name
-    return $fetched.Value.PSObject.Properties[$Name].Value
+    $property = $fetched.Value.PSObject.Properties | Where-Object { $_.Name -ceq $Name } | Select-Object -First 1
+    if ($null -eq $property) { throw "field not found: $Name" }
+    return $property.Value
 }
 
 function Get-VersFieldText([string]$Id, [string]$Name) {

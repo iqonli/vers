@@ -138,6 +138,10 @@ public:
         catch (const std::exception& e) { return Result{"ERROR", "", "", json(), e.what()}; }
     }
 
+    Result check(const char* local_raw) const {
+        return check(std::string(local_raw ? local_raw : ""));
+    }
+
     Result check(const json& local) const {
         std::string source;
         json remote;

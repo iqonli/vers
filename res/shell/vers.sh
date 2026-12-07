@@ -239,6 +239,13 @@ vers_compare_records() {
 
 vers_check() {
     local_json=$1
+    if ! printf '%s' "$local_json" | jq -e '
+        type == "object" and (.schemaVer | type == "number") and .schemaVer == 1 and
+        (.app | type == "string")
+    ' >/dev/null; then
+        printf '%s\n' '{"status":"ERROR","error":"invalid local app or schema"}'
+        return 1
+    fi
     app=$(printf '%s' "$local_json" | jq -er '.app | select(type=="string")') || {
         printf '%s\n' '{"status":"ERROR","error":"invalid local app"}'
         return 1
