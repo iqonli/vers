@@ -31,5 +31,5 @@ Assert ($result.Status -eq "SAME" -and $result.ComparedBy -eq "verDate") "date o
 $result = Test-VersUpdate '{"schemaVer":1,"app":"demo"}'
 Assert ($result.Status -eq "ERROR" -and $result.Source -eq $base) "incomparable result"
 Assert ((Compare-VersName "a" "b") -eq 1) "Unicode version comparison direction"
-Assert ((Compare-VersName "1.999999999999999999" "1.1000000000000000000") -eq -1) "large version segments"
+Assert ((Compare-VersName "1.999999999999999999" "1.1000000000000000000") -eq 1) "large version segments"
 Write-Host "PowerShell client: PASS"
