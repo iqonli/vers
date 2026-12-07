@@ -1,0 +1,306 @@
+// libiqonlivers - .NET Framework 4.5+ / modern .NET
+// Dependency: Newtonsoft.Json. Add a reference to System.Net.Http.
+
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+using System.Net.Http;
+using System.Numerics;
+using System.Text;
+using System.Text.RegularExpressions;
+using Newtonsoft.Json.Linq;
+
+namespace IQOnlineStudio.Vers
+{
+    public sealed class VersResult
+    {
+        public string Status { get; set; }
+        public string ComparedBy { get; set; }
+        public string Source { get; set; }
+        public JObject Remote { get; set; }
+        public string Error { get; set; }
+    }
+
+    public sealed class VersClient
+    {
+        public static readonly string[] DefaultSources = {
+            "https://iqonli.com/vers",
+            "https://iqonlivers.onrender.com",
+            "https://raw.githubusercontent.com/iqonli/vers/main",
+            "https://cdn.jsdelivr.net/gh/iqonli/vers@main",
+            "https://iqonli.github.io/vers"
+        };
+
+        private static readonly HttpClient Http = new HttpClient();
+        private readonly string[] sources;
+        private readonly TimeSpan timeout;
+        private const int SchemaVersion = 1;
+        private const string AppChars = "abcdefghijklmnopqrstuvwxyz0123456789-._~!$&'()+,;=@";
+
+        public VersClient(IEnumerable<string> dataSources = null, int timeoutSeconds = 5)
+        {
+            sources = (dataSources ?? DefaultSources).Select(s => s.TrimEnd('/')).ToArray();
+            timeout = TimeSpan.FromSeconds(timeoutSeconds > 0 ? timeoutSeconds : 5);
+        }
+
+        public static bool ValidApp(string app)
+        {
+            if (String.IsNullOrEmpty(app) || app == "." || app == ".." || app.EndsWith(".", StringComparison.Ordinal)) return false;
+            if (app.Any(c => AppChars.IndexOf(c) < 0)) return false;
+            string baseName = app.Split('.')[0];
+            if (new[] { "con", "prn", "aux", "nul", "conin$", "conout$" }.Contains(baseName)) return false;
+            for (int i = 1; i <= 9; i++)
+                if (baseName == "com" + i || baseName == "lpt" + i) return false;
+            return true;
+        }
+
+        private static JObject ParseApp(string raw, string expected = null)
+        {
+            JObject value = JObject.Parse(raw);
+            JToken schema = value["schemaVer"];
+            if (schema == null || schema.Type != JTokenType.Integer || schema.Value<int>() != SchemaVersion)
+                throw new Exception("unsupported or missing schemaVer");
+            string app = value["app"] == null ? null : value["app"].Value<string>();
+            if (!ValidApp(app) || (expected != null && app != expected))
+                throw new Exception("invalid or mismatched app");
+            return value;
+        }
+
+        private static JObject ParseAll(string raw)
+        {
+            JObject value = JObject.Parse(raw);
+            JToken schema = value["schemaVer"];
+            JObject apps = value["apps"] as JObject;
+            if (schema == null || schema.Type != JTokenType.Integer || schema.Value<int>() != SchemaVersion || apps == null)
+                throw new Exception("invalid vers.json");
+            foreach (JProperty p in apps.Properties())
+            {
+                JObject record = p.Value as JObject;
+                if (!ValidApp(p.Name) || record == null || record["app"] == null || record["app"].Type != JTokenType.String ||
+                    record["app"].Value<string>() != p.Name)
+                    throw new Exception("invalid app entry in vers.json");
+            }
+            return value;
+        }
+
+        private string Request(string url)
+        {
+            using (var request = new HttpRequestMessage(HttpMethod.Get, url))
+            {
+                request.Headers.TryAddWithoutValidation("Cache-Control", "no-cache");
+                request.Headers.TryAddWithoutValidation("Accept", "application/json, text/plain, */*");
+                using (var cts = new System.Threading.CancellationTokenSource(timeout))
+                using (var response = Http.SendAsync(request, cts.Token).ConfigureAwait(false).GetAwaiter().GetResult())
+                {
+                    if (!response.IsSuccessStatusCode) throw new Exception("HTTP " + (int)response.StatusCode);
+                    return response.Content.ReadAsStringAsync().ConfigureAwait(false).GetAwaiter().GetResult();
+                }
+            }
+        }
+
+        private T Fetch<T>(string path, Func<string, T> validator, out string usedSource)
+        {
+            List<string> errors = new List<string>();
+            foreach (string source in sources)
+            {
+                try
+                {
+                    string raw = Request(source + "/" + path.TrimStart('/'));
+                    T value = validator(raw);
+                    usedSource = source;
+                    return value;
+                }
+                catch (Exception ex) { errors.Add(source + ": " + ex.Message); }
+            }
+            usedSource = null;
+            throw new Exception("all data sources failed: " + String.Join(" | ", errors));
+        }
+
+        private JObject FetchApp(string app, string requiredField, out string source, out string raw)
+        {
+            if (!ValidApp(app)) throw new Exception("invalid app identifier");
+            JObject value = Fetch(app + ".json", text => {
+                JObject parsed = ParseApp(text, app);
+                if (requiredField != null && parsed.Property(requiredField, StringComparison.Ordinal) == null)
+                    throw new Exception("field not found");
+                raw = text;
+                return parsed;
+            }, out source);
+            return value;
+        }
+
+        public string GetRawApp(string app)
+        {
+            string source, raw = null;
+            FetchApp(app, null, out source, out raw);
+            return raw;
+        }
+
+        public JObject GetApp(string app)
+        {
+            string source, raw;
+            return FetchApp(app, null, out source, out raw);
+        }
+
+        public JToken GetField(string app, string field)
+        {
+            string source, raw;
+            JObject value = FetchApp(app, field, out source, out raw);
+            return value[field];
+        }
+
+        public string GetFieldText(string app, string field)
+        {
+            if (!ValidApp(app) || String.IsNullOrEmpty(field) || field.Contains("/") || field.Contains("\\"))
+                throw new Exception("invalid app or field name");
+            string encoded = Uri.EscapeDataString(field);
+            return Fetch(app + "/" + encoded + ".txt", text => text, out _);
+        }
+
+        public string GetRawAll()
+        {
+            return Fetch("vers.json", text => { ParseAll(text); return text; }, out _);
+        }
+
+        public JObject GetAll()
+        {
+            return Fetch("vers.json", text => ParseAll(text), out _);
+        }
+
+        private static int DecimalCompare(string a, string b)
+        {
+            a = a.TrimStart('0'); b = b.TrimStart('0');
+            if (a.Length == 0) a = "0";
+            if (b.Length == 0) b = "0";
+            if (a.Length != b.Length) return a.Length > b.Length ? 1 : -1;
+            return String.CompareOrdinal(a, b);
+        }
+
+        private static List<char> SeparatorOrder(string value)
+        {
+            List<char> result = new List<char>();
+            foreach (char c in value)
+                if (".+-_".IndexOf(c) >= 0 && !result.Contains(c)) result.Add(c);
+            return result;
+        }
+
+        private static int UnicodeCompare(string a, string b)
+        {
+            List<int> aa = CodePoints(a), bb = CodePoints(b);
+            for (int i = 0; i < Math.Min(aa.Count, bb.Count); i++)
+                if (aa[i] != bb[i]) return aa[i] > bb[i] ? 1 : -1;
+            return aa.Count == bb.Count ? 0 : aa.Count > bb.Count ? 1 : -1;
+        }
+
+        private static List<int> CodePoints(string value)
+        {
+            List<int> result = new List<int>();
+            for (int i = 0; i < value.Length; i++)
+            {
+                if (Char.IsHighSurrogate(value[i]) && i + 1 < value.Length && Char.IsLowSurrogate(value[i + 1]))
+                    result.Add(Char.ConvertToUtf32(value[i++], value[i]));
+                else result.Add(value[i]);
+            }
+            return result;
+        }
+
+        private static int? VersionCompare(string a, string b)
+        {
+            if (a.Any(c => "0123456789.+-_".IndexOf(c) < 0) || b.Any(c => "0123456789.+-_".IndexOf(c) < 0))
+                return UnicodeCompare(a, b);
+            List<char> oa = SeparatorOrder(a), ob = SeparatorOrder(b);
+            string pa = new string(oa.Where(ob.Contains).ToArray());
+            string pb = new string(ob.Where(oa.Contains).ToArray());
+            if (pa != pb) return null;
+            string[] aa = Regex.Split(a, @"[.+_-]"), bb = Regex.Split(b, @"[.+_-]");
+            for (int i = 0; i < Math.Max(aa.Length, bb.Length); i++)
+            {
+                int cmp = DecimalCompare(i < aa.Length ? aa[i] : "0", i < bb.Length ? bb[i] : "0");
+                if (cmp != 0) return cmp;
+            }
+            return 0;
+        }
+
+        private static DateTimeOffset? DateValue(JToken token)
+        {
+            if (token == null || token.Type != JTokenType.String) return null;
+            string s = token.Value<string>();
+            DateTime date;
+            if (DateTime.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
+                return new DateTimeOffset(DateTime.SpecifyKind(date, DateTimeKind.Utc));
+            Match m = Regex.Match(s, @"^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|([+-])(\d{2}):(\d{2}))$");
+            if (!m.Success) return null;
+            int h = Int32.Parse(m.Groups[2].Value), mi = Int32.Parse(m.Groups[3].Value), sec = Int32.Parse(m.Groups[4].Value);
+            if (h > 23 || mi > 59 || sec > 59) return null;
+            DateTime local;
+            if (!DateTime.TryParseExact(m.Groups[1].Value, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out local))
+                return null;
+            int oh = 0, om = 0, sign = 1;
+            if (m.Groups[5].Value != "Z")
+            {
+                sign = m.Groups[6].Value == "+" ? 1 : -1;
+                oh = Int32.Parse(m.Groups[7].Value); om = Int32.Parse(m.Groups[8].Value);
+                if (oh > 23 || om > 59) return null;
+            }
+            DateTime utc = DateTime.SpecifyKind(local.AddHours(h).AddMinutes(mi).AddSeconds(sec)
+                .Subtract(TimeSpan.FromMinutes(sign * (oh * 60 + om))), DateTimeKind.Utc);
+            return new DateTimeOffset(utc);
+        }
+
+        private static BigInteger? IntegerValue(JToken token)
+        {
+            if (token == null || token.Type != JTokenType.Integer) return null;
+            BigInteger value;
+            if (!BigInteger.TryParse(token.ToString(), NumberStyles.Integer, CultureInfo.InvariantCulture, out value) || value.Sign < 0)
+                return null;
+            return value;
+        }
+
+        private static int CompareVersions(JObject local, JObject remote, out string field)
+        {
+            foreach (string name in new[] { "verCode", "verDate", "verName", "verFull" })
+            {
+                JToken a = local[name], b = remote[name];
+                if (a == null || b == null) continue;
+                if (name == "verCode")
+                {
+                    BigInteger? x = IntegerValue(a), y = IntegerValue(b);
+                    if (x.HasValue && y.HasValue) { field = name; return y.Value.CompareTo(x.Value); }
+                }
+                else if (name == "verDate")
+                {
+                    DateTimeOffset? x = DateValue(a), y = DateValue(b);
+                    if (x.HasValue && y.HasValue) { field = name; return y.Value.CompareTo(x.Value); }
+                }
+                else if (a.Type == JTokenType.String && b.Type == JTokenType.String)
+                {
+                    int? cmp = VersionCompare(a.Value<string>(), b.Value<string>());
+                    if (cmp.HasValue) { field = name; return cmp.Value; }
+                }
+            }
+            field = null;
+            throw new Exception("no comparable version field");
+        }
+
+        public VersResult Check(string localJson)
+        {
+            string source = null;
+            JObject remote = null;
+            try
+            {
+                JObject local = JObject.Parse(localJson);
+                ParseApp(local.ToString(Formatting.None));
+                remote = FetchApp(local["app"].Value<string>(), null, out source, out _);
+                string field;
+                int cmp = CompareVersions(local, remote, out field);
+                return new VersResult { Status = cmp > 0 ? "UPDATE" : cmp < 0 ? "OLDER" : "SAME",
+                    ComparedBy = field, Source = source, Remote = remote };
+            }
+            catch (Exception ex)
+            {
+                return new VersResult { Status = "ERROR", Source = source, Remote = remote, Error = ex.Message };
+            }
+        }
+    }
+}
