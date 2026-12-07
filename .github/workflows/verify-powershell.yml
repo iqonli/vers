@@ -14,6 +14,9 @@ jobs:
       fail-fast: false
       matrix:
         shell: [powershell, pwsh]
+    defaults:
+      run:
+        shell: ${{ matrix.shell }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -29,5 +32,4 @@ jobs:
           }
           if ($process.HasExited) { throw "Mock server exited unexpectedly" }
       - name: Run PowerShell conformance tests
-        shell: ${{ matrix.shell }}
         run: .\tests\powershell\test.ps1
