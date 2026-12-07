@@ -25,7 +25,7 @@
 import argparse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
-import json
+import os
 from pathlib import Path
 import time
 import urllib.error
@@ -61,8 +61,9 @@ def cell(value):
 
 def report(profiles, results):
     now = datetime.now(timezone(timedelta(hours=8))).isoformat(timespec='seconds')
-    lines = ['# Source connection report', '', f'Time: {now}', '',
-             'Measured from this GitHub Actions runner. Latency includes connection and the complete JSON response; source order is unchanged.', '']
+    environment = 'GitHub Actions runner' if os.environ.get('GITHUB_ACTIONS') == 'true' else 'local process'
+    lines = ['# Source connection report', '', f'Time: {now}', '', f'Environment: {environment}', '',
+             'Latency includes connection and the complete JSON response; source order is unchanged.', '']
     for name, sources in profiles.items():
         lines += [f'## {name}', '', '| # | Source | HTTP | Validation | Latency | Apps | Error |', '|---:|---|---:|---|---:|---:|---|']
         for i, source in enumerate(sources,1):

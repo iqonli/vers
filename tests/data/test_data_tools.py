@@ -203,6 +203,12 @@ class CheckerTests(unittest.TestCase):
             server.server_close()
             thread.join()
 
+    def test_report_identifies_actual_execution_environment(self):
+        with patch.dict(check_sources.os.environ,{'GITHUB_ACTIONS':'true'}):
+            self.assertIn('Environment: GitHub Actions runner',check_sources.report({},{}))
+        with patch.dict(check_sources.os.environ,{'GITHUB_ACTIONS':''}):
+            self.assertIn('Environment: local process',check_sources.report({},{}))
+
     def test_report_preserves_both_orders_and_escapes_errors(self):
         sources = ['https://a.example','https://b.example']
         results = {s:dict(source=s,url=s+'/all.json',http=404,valid=False,ms=1.25,apps='—',error='bad|reason\nnext') for s in sources}
