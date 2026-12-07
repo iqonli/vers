@@ -24,7 +24,7 @@ if ($Timeout -le 0) { $Timeout = 5 }
 
 function Test-VersApp([string]$Value) {
     if ([string]::IsNullOrEmpty($Value) -or $Value -in @(".", "..") -or $Value.EndsWith(".")) { return $false }
-    if ($Value -cnotmatch "^[a-z0-9._~!$&'()+,;=@-]+$") { return $false }
+    if ($Value -cnotmatch "^[a-z0-9._~!$&'()+,;=@-]+\z") { return $false }
     $base = $Value.Split('.')[0]
     if ($base -in @("con","prn","aux","nul","conin$","conout$")) { return $false }
     for ($i = 1; $i -le 9; $i++) {
@@ -34,24 +34,34 @@ function Test-VersApp([string]$Value) {
 }
 
 function ConvertFrom-VersObject([string]$Raw) {
-    $value = ConvertFrom-Json -InputObject $Raw -ErrorAction Stop
-    if ($null -eq $value -or $value -isnot [pscustomobject]) { throw "JSON root must be an object" }
-    return $value
+    $parameters = (Get-Command ConvertFrom-Json).Parameters
+    if ($parameters.ContainsKey('AsHashtable')) {
+        $parseOptions = @{ InputObject = $Raw; AsHashtable = $true; ErrorAction = 'Stop' }
+        if ($parameters.ContainsKey('DateKind')) { $parseOptions.DateKind = 'String' }
+        $value = ConvertFrom-Json @parseOptions
+    } else {
+        Add-Type -AssemblyName System.Web.Extensions
+        $parser = New-Object System.Web.Script.Serialization.JavaScriptSerializer
+        $parser.MaxJsonLength = [int]::MaxValue
+        $value = $parser.DeserializeObject($Raw)
+    }
+    if ($value -isnot [System.Collections.IDictionary]) { throw "JSON root must be an object" }
+    return ,$value
 }
 
 function Test-VersSchema($Value) {
-    if ($null -eq $Value.schemaVer -or $Value.schemaVer -is [bool]) { return $false }
-    if ($Value.schemaVer -isnot [byte] -and $Value.schemaVer -isnot [int16] -and
-        $Value.schemaVer -isnot [int32] -and $Value.schemaVer -isnot [int64] -and
-        $Value.schemaVer -isnot [uint16] -and $Value.schemaVer -isnot [uint32] -and
-        $Value.schemaVer -isnot [uint64]) { return $false }
-    return ([string]$Value.schemaVer -ceq "1")
+    if ($null -eq $Value["schemaVer"] -or $Value["schemaVer"] -is [bool]) { return $false }
+    if ($Value["schemaVer"] -isnot [byte] -and $Value["schemaVer"] -isnot [int16] -and
+        $Value["schemaVer"] -isnot [int32] -and $Value["schemaVer"] -isnot [int64] -and
+        $Value["schemaVer"] -isnot [uint16] -and $Value["schemaVer"] -isnot [uint32] -and
+        $Value["schemaVer"] -isnot [uint64]) { return $false }
+    return ([string]$Value["schemaVer"] -ceq "1")
 }
 
 function Assert-VersApp($Value, [string]$Expected = $null) {
     if (-not (Test-VersSchema $Value)) { throw "unsupported or missing schemaVer" }
-    if ($Value.app -isnot [string] -or -not (Test-VersApp $Value.app) -or
-        (-not [string]::IsNullOrEmpty($Expected) -and $Value.app -cne $Expected)) {
+    if ($Value["app"] -isnot [string] -or -not (Test-VersApp $Value["app"]) -or
+        (-not [string]::IsNullOrEmpty($Expected) -and $Value["app"] -cne $Expected)) {
         throw "invalid or mismatched app"
     }
     return $Value
@@ -59,12 +69,12 @@ function Assert-VersApp($Value, [string]$Expected = $null) {
 
 function Assert-VersAll([string]$Raw) {
     $value = ConvertFrom-VersObject $Raw
-    if (-not (Test-VersSchema $value) -or $null -eq $value.apps -or $value.apps -isnot [pscustomobject]) {
+    if (-not (Test-VersSchema $value) -or $null -eq $value["apps"] -or $value["apps"] -isnot [System.Collections.IDictionary]) {
         throw "invalid vers.json"
     }
-    foreach ($property in $value.apps.PSObject.Properties) {
-        if (-not (Test-VersApp $property.Name) -or $property.Value -isnot [pscustomobject] -or
-            $property.Value.app -isnot [string] -or $property.Value.app -cne $property.Name) {
+    foreach ($property in $value["apps"].GetEnumerator()) {
+        if (-not (Test-VersApp $property.Key) -or $property.Value -isnot [System.Collections.IDictionary] -or
+            $property.Value["app"] -isnot [string] -or $property.Value["app"] -cne $property.Key) {
             throw "invalid app entry in vers.json"
         }
     }
@@ -91,17 +101,17 @@ function Invoke-VersFetch([string]$Path, [scriptblock]$Validator, [object[]]$Val
     throw ("all data sources failed: " + [string]::Join(" | ", $errors))
 }
 
-function Get-VersAppInternal([string]$Id, [string]$RequiredField = $null) {
+function Get-VersAppInternal([string]$Id, [string]$RequiredField = $null, [bool]$RequireField = $false) {
     if (-not (Test-VersApp $Id)) { throw "invalid app identifier" }
     return Invoke-VersFetch -Path ($Id + ".json") -Validator {
-        param($raw, $expectedId, $requiredField)
+        param($raw, $expectedId, $requiredField, $requireField)
         $value = ConvertFrom-VersObject $raw
         Assert-VersApp $value $expectedId | Out-Null
-        if (-not [string]::IsNullOrEmpty([string]$requiredField) -and @($value.PSObject.Properties.Name) -cnotcontains $requiredField) {
+        if ($requireField -and -not $value.ContainsKey($requiredField)) {
             throw "field not found: $requiredField"
         }
         return $value
-    } -ValidatorArguments @($Id, $RequiredField)
+    } -ValidatorArguments @($Id, $RequiredField, $RequireField)
 }
 
 function Get-VersRawApp([string]$Id) {
@@ -109,18 +119,12 @@ function Get-VersRawApp([string]$Id) {
     return $fetched.Raw
 }
 function Get-VersApp([string]$Id) {
-    $fetched = Get-VersAppInternal $Id
-    $value = ConvertFrom-Json -InputObject ([string]$fetched.Raw) -ErrorAction Stop
-    if ($null -eq $value -or $value -isnot [pscustomobject]) { throw "invalid app JSON" }
-    Write-Output -NoEnumerate -InputObject $value
+    return ,(Get-VersAppInternal $Id).Value
 }
 
 function Get-VersField([string]$Id, [string]$Name) {
-    $fetched = Get-VersAppInternal $Id $Name
-    $value = ConvertFrom-Json -InputObject ([string]$fetched.Raw) -ErrorAction Stop
-    $property = $value.PSObject.Properties | Where-Object { $_.Name -ceq $Name } | Select-Object -First 1
-    if ($null -eq $property) { throw "field not found: $Name" }
-    return $property.Value
+    $fetched = Get-VersAppInternal $Id $Name $true
+    return ,$fetched.Value[$Name]
 }
 
 function Get-VersFieldText([string]$Id, [string]$Name) {
@@ -136,8 +140,7 @@ function Get-VersRawAll() {
 }
 function Get-VersAll() {
     $fetched = Invoke-VersFetch "vers.json" { param($raw) Assert-VersAll $raw | Out-Null; return $raw }
-    $value = ConvertFrom-Json -InputObject ([string]$fetched.Raw) -ErrorAction Stop
-    return $value
+    return ,(ConvertFrom-VersObject ([string]$fetched.Raw))
 }
 
 function Get-VersDecimalCompare([string]$A, [string]$B) {
@@ -176,7 +179,7 @@ function Compare-VersUnicode([string]$A, [string]$B) {
 }
 
 function Compare-VersName([string]$A, [string]$B) {
-    if ($A -cnotmatch "^[0-9.+_-]*$" -or $B -cnotmatch "^[0-9.+_-]*$") {
+    if ($A -cnotmatch "^[0-9.+_-]*\z" -or $B -cnotmatch "^[0-9.+_-]*\z") {
         $unicodeResult = Compare-VersUnicode $A $B
         return -$unicodeResult
     }
@@ -199,12 +202,12 @@ function Compare-VersName([string]$A, [string]$B) {
 
 function Get-VersDateValue($Value) {
     if ($Value -isnot [string]) { return $null }
-    $m = [regex]::Match($Value, '^(\d{4})-(\d{2})-(\d{2})$')
+    $m = [regex]::Match($Value, '^([0-9]{4})-([0-9]{2})-([0-9]{2})\z')
     if ($m.Success) {
         try { return [datetime]::SpecifyKind([datetime]::ParseExact($Value, "yyyy-MM-dd", [Globalization.CultureInfo]::InvariantCulture), [DateTimeKind]::Utc).Ticks }
         catch { return $null }
     }
-    $m = [regex]::Match($Value, '^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|([+-])(\d{2}):(\d{2}))$')
+    $m = [regex]::Match($Value, '^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(Z|([+-])([0-9]{2}):([0-9]{2}))\z')
     if (-not $m.Success) { return $null }
     try {
         $h = [int]$m.Groups[4].Value; $mi = [int]$m.Groups[5].Value; $sec = [int]$m.Groups[6].Value
@@ -237,17 +240,16 @@ function Get-VersInteger($Value) {
 
 function Compare-VersRecords($Local, $Remote) {
     foreach ($field in @("verCode", "verDate", "verName", "verFull")) {
-        $lp = $Local.PSObject.Properties[$field]
-        $rp = $Remote.PSObject.Properties[$field]
-        if ($null -eq $lp -or $null -eq $rp) { continue }
+        if (-not $Local.ContainsKey($field) -or -not $Remote.ContainsKey($field)) { continue }
+        $lp = $Local[$field]; $rp = $Remote[$field]
         if ($field -eq "verCode") {
-            $a = Get-VersInteger $lp.Value; $b = Get-VersInteger $rp.Value
+            $a = Get-VersInteger $lp; $b = Get-VersInteger $rp
             if ($null -ne $a -and $null -ne $b) { return [pscustomobject]@{ Value = $b.CompareTo($a); Field = $field } }
         } elseif ($field -eq "verDate") {
-            $a = Get-VersDateValue $lp.Value; $b = Get-VersDateValue $rp.Value
+            $a = Get-VersDateValue $lp; $b = Get-VersDateValue $rp
             if ($null -ne $a -and $null -ne $b) { return [pscustomobject]@{ Value = [Math]::Sign($b - $a); Field = $field } }
-        } elseif ($lp.Value -is [string] -and $rp.Value -is [string]) {
-            $cmp = Compare-VersName $lp.Value $rp.Value
+        } elseif ($lp -is [string] -and $rp -is [string]) {
+            $cmp = Compare-VersName $lp $rp
             if ($null -ne $cmp) { return [pscustomobject]@{ Value = $cmp; Field = $field } }
         }
     }
@@ -259,8 +261,8 @@ function Test-VersUpdate([string]$Json) {
     try {
         $local = ConvertFrom-VersObject $Json
         Assert-VersApp $local | Out-Null
-        $fetched = Get-VersAppInternal ([string]$local.app)
-        $source = $fetched.Source; $remote = ConvertFrom-Json -InputObject ([string]$fetched.Raw) -ErrorAction Stop
+        $fetched = Get-VersAppInternal ([string]$local["app"])
+        $source = $fetched.Source; $remote = ConvertFrom-VersObject ([string]$fetched.Raw)
         $cmp = Compare-VersRecords $local $remote
         $status = if ($cmp.Value -gt 0) { "UPDATE" } elseif ($cmp.Value -lt 0) { "OLDER" } else { "SAME" }
         return [pscustomobject]@{ Status = $status; ComparedBy = $cmp.Field; Source = $source; Remote = $remote; Error = $null }
@@ -270,12 +272,13 @@ function Test-VersUpdate([string]$Json) {
 }
 
 if ($Command) {
+    [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
     switch ($Command) {
-        "raw-app" { Get-VersRawApp $AppId }
+        "raw-app" { [Console]::Out.Write((Get-VersRawApp $AppId)) }
         "app" { Get-VersApp $AppId | ConvertTo-Json -Depth 100 }
-        "field" { Get-VersField $AppId $Field | ConvertTo-Json -Depth 100 }
-        "field-text" { Get-VersFieldText $AppId $Field }
-        "raw-all" { Get-VersRawAll }
+        "field" { ConvertTo-Json -InputObject (Get-VersField $AppId $Field) -Depth 100 }
+        "field-text" { [Console]::Out.Write((Get-VersFieldText $AppId $Field)) }
+        "raw-all" { [Console]::Out.Write((Get-VersRawAll)) }
         "all" { Get-VersAll | ConvertTo-Json -Depth 100 }
         "check" {
             if (-not $LocalJson) { throw "check requires -LocalJson" }

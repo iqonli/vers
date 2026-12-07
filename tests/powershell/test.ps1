@@ -13,7 +13,7 @@ foreach ($bad in @("", ".", "..", "Demo", "demo/", "con", "com1", "name.")) {
 $raw = Get-VersRawApp "demo"
 Assert ($raw.Contains('"schemaVer":1')) "raw app"
 $app = Get-VersApp "demo"
-Assert ($app -is [pscustomobject] -and $app.name -eq "Demo App") "parsed app object"
+Assert ($app -is [System.Collections.IDictionary] -and $app.name -eq "Demo App") "parsed app object"
 Assert ((Get-VersField "demo" "note") -eq "from-json") "JSON field"
 Assert ((Get-VersFieldText "demo" "note") -eq ("plain text; not JSON" + [char]10)) "plain TXT"
 Assert ((Get-VersFieldText "demo" "empty") -eq "") "empty TXT"
@@ -33,3 +33,33 @@ Assert ($result.Status -eq "ERROR" -and $result.Source -eq $base) "incomparable 
 Assert ((Compare-VersName "a" "b") -eq 1) "Unicode version comparison direction"
 Assert ((Compare-VersName "1.999999999999999999" "1.1000000000000000000") -eq 1) "large version segments"
 Write-Host "PowerShell client: PASS"
+
+$manifestOptions = @{}
+if ((Get-Command ConvertFrom-Json).Parameters.ContainsKey('DateKind')) { $manifestOptions.DateKind = 'String' }
+$cases = Get-VersFieldText "demo" "cases" | ConvertFrom-Json @manifestOptions
+for ($i = 0; $i -lt $cases.Count; $i++) {
+    $c = $cases[$i]
+    $source = "$base/case/$i"
+    $script:VersSources = @($source, $base)
+    $got = Test-VersUpdate ($c.local | ConvertTo-Json -Depth 100 -Compress)
+    Assert ($got.Status -ceq $c.status -and $got.ComparedBy -ceq $c.field -and $got.Source -ceq $source) ($c.name + ": " + $got.Status + "/" + $got.ComparedBy + " " + $got.Error)
+}
+$script:VersSources = @("$base/fields/missing", "$base/fields/good")
+Assert ((Get-VersField "demo" "") -ceq "empty-key") "empty key fallback"
+Assert ((Get-VersField "demo" "flag") -is [bool]) "false type"
+Assert ($null -eq (Get-VersField "demo" "nil")) "null type"
+Assert ((Get-VersField "demo" "list").Count -eq 3) "array shape"
+Write-Host "PowerShell conformance: PASS ($($cases.Count) cases)"
+
+$script:VersSources = @($base)
+$transport = Get-VersFieldText "demo" "transport" | ConvertFrom-Json
+for ($i = 0; $i -lt $transport.Count; $i++) {
+    $script:VersSources = @("$base/transport/$i", $base)
+    Assert ((Get-VersApp "demo").verCode -eq 2) ("app fallback: " + $transport[$i].name)
+    Assert ((Get-VersAll).apps.demo.verCode -eq 2) ("all fallback: " + $transport[$i].name)
+}
+
+$script:VersSources = @($base)
+$ids = Get-VersFieldText "demo" "ids" | ConvertFrom-Json
+foreach ($id in $ids.valid) { Assert (Test-VersApp $id) ("valid id " + $id) }
+foreach ($id in $ids.invalid) { Assert (-not (Test-VersApp $id)) ("invalid id " + $id) }

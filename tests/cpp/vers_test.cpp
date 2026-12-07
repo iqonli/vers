@@ -33,5 +33,30 @@ int main() {
     bool rejected = false;
     try { client.getApp("../demo"); } catch (...) { rejected = true; }
     assert(rejected);
-    std::cout << "C++ client: PASS\n";
+    json cases = json::parse(client.getFieldText("demo", "cases"));
+    for (size_t i = 0; i < cases.size(); ++i) {
+        const json& c = cases[i];
+        std::string source = base + "/case/" + std::to_string(i);
+        Result got = Client({source, base}).check(c["local"]);
+        std::string field = c["field"].is_null() ? "" : c["field"].get<std::string>();
+        if (got.status != c["status"] || got.comparedBy != field || got.source != source || got.remote != c["remote"]) {
+            std::cerr << c["name"] << ": " << got.status << "/" << got.comparedBy << " " << got.error << "\n";
+            return 1;
+        }
+    }
+    json ids = json::parse(client.getFieldText("demo", "ids"));
+    for (const json& id : ids["valid"]) assert(valid_app(id.get<std::string>()));
+    for (const json& id : ids["invalid"]) assert(!valid_app(id.get<std::string>()));
+    json transport = json::parse(client.getFieldText("demo", "transport"));
+    for (size_t i = 0; i < transport.size(); ++i) {
+        Client tested({base+"/transport/"+std::to_string(i), base});
+        assert(tested.getApp("demo")["verCode"] == 2);
+        assert(tested.getAll()["apps"]["demo"]["verCode"] == 2);
+    }
+    Client fields({base + "/fields/missing", base + "/fields/good"});
+    assert(fields.getField("demo", "") == "empty-key");
+    assert(fields.getField("demo", "flag") == false);
+    assert(fields.getField("demo", "nil").is_null());
+    assert(fields.getField("demo", "list").size() == 3);
+    std::cout << "C++ client: PASS (" << cases.size() << " shared cases)\n";
 }

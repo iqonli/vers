@@ -2,14 +2,18 @@ name: Verify C#
 # Cross-language verification sweep: run this client independently.
 on:
   push:
-    paths: ["res/csharp/**", "tests/csharp/**", "tests/mock_server.py", ".github/workflows/verify-csharp.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/csharp/**", "tests/csharp/**", "tests/mock_server.py", ".github/workflows/verify-csharp.yml"]
   pull_request:
-    paths: ["res/csharp/**", "tests/csharp/**", "tests/mock_server.py", ".github/workflows/verify-csharp.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/csharp/**", "tests/csharp/**", "tests/mock_server.py", ".github/workflows/verify-csharp.yml"]
   workflow_dispatch:
 
 jobs:
   dotnet:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
@@ -19,6 +23,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Compile and test .NET client
+        shell: bash
         run: |
           python tests/mock_server.py >/tmp/vers-mock.log 2>&1 &
           server_pid=$!

@@ -2,9 +2,9 @@ name: Verify Go
 # Cross-language verification sweep: run this client independently.
 on:
   push:
-    paths: ["res/go/**", ".github/workflows/verify-go.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/go/**", ".github/workflows/verify-go.yml"]
   pull_request:
-    paths: ["res/go/**", ".github/workflows/verify-go.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/go/**", ".github/workflows/verify-go.yml"]
   workflow_dispatch:
 
 jobs:

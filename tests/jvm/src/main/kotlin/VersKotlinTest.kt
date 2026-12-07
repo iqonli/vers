@@ -33,5 +33,21 @@ fun main() {
     check(kotlinClient.getFieldText("demo", "note") == "plain text; not JSON\n")
     val kotlinResult = kotlinClient.check("""{"schemaVer":1,"app":"demo","verCode":1}""")
     check(kotlinResult.status == "UPDATE")
-    println("Java + Kotlin clients: PASS")
+    val cases = com.google.gson.JsonParser.parseString(javaClient.getFieldText("demo", "cases")).asJsonArray
+    cases.forEachIndexed { i, element ->
+        val c = element.asJsonObject
+        val source = "$base/case/$i"
+        val expectedField = if (c["field"].isJsonNull) null else c["field"].asString
+        for (got in listOf(VersClient(listOf(source, base), 2000).check(c["local"].toString()),
+                           VersKotlinClient(listOf(source, base), 2000).check(c["local"].toString()))) {
+            check(got.status == c["status"].asString && got.comparedBy == expectedField && got.source == source && got.remote == c["remote"]) {
+                "${c["name"]}: ${got.status}/${got.comparedBy} ${got.error}"
+            }
+        }
+    }
+    val fields = VersClient(listOf("$base/fields/missing", "$base/fields/good"), 2000)
+    check(fields.getField("demo", "").asString == "empty-key")
+    check(!fields.getField("demo", "flag").asBoolean)
+    check(fields.getField("demo", "nil").isJsonNull)
+    println("Java + Kotlin clients: PASS (${cases.size()} shared cases each)")
 }

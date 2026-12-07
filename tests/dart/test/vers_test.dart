@@ -4,6 +4,11 @@ import 'dart:io';
 import '../../../res/dart/vers.dart';
 
 Future<void> main() async {
+  final ids = jsonDecode(await File('../identifiers.json').readAsString());
+  for (final value in ids['valid']) { assert(validApp(value), value); }
+  for (final value in ids['invalid']) { assert(!validApp(value), value); }
+  final transport = jsonDecode(await File("../transport.json").readAsString()) as List;
+  final cases = jsonDecode(await File("../conformance.json").readAsString()) as List;
   final remote = <String, dynamic>{
     'schemaVer': 1, 'app': 'demo', 'name': 'Demo App', 'verCode': 2,
     'verDate': '2026-12-07', 'verName': '1.2-3+4_5',
@@ -17,6 +22,23 @@ Future<void> main() async {
   final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 8765);
   final serving = server.forEach((request) async {
     final path = request.uri.path;
+    if (path.startsWith('/fields/')) {
+      final value = <String,dynamic>{'schemaVer':1,'app':'demo'};
+      if (path.startsWith('/fields/good/')) value.addAll({'':'empty-key','flag':false,'nil':null,'list':[false,null,{'a':1}]});
+      request.response.write(jsonEncode(value));
+      await request.response.close(); return;
+    }
+    if (path.startsWith('/transport/')) {
+      final c = transport[int.parse(path.split('/')[2])];
+      request.response.statusCode = c['status'];
+      request.response.write(path.endsWith('vers.json') ? c['all'] : c['app']);
+      await request.response.close(); return;
+    }
+    if (path.startsWith('/case/')) {
+      request.response.write(jsonEncode(cases[int.parse(path.split('/')[2])]['remote']));
+      await request.response.close();
+      return;
+    }
     final routes = <String, String>{
       '/bad/demo.json': '{"schemaVer":999,"app":"demo"}',
       '/bad/vers.json': '{"schemaVer":999,"apps":{}}',
@@ -65,7 +87,31 @@ Future<void> main() async {
     var rejected = false;
     try { await client.getApp('../demo'); } catch (_) { rejected = true; }
     assert(rejected);
-    print('Dart client: PASS');
+    for (var i = 0; i < cases.length; i++) {
+      final c = cases[i];
+      final source = '$base/case/$i';
+      final tested = VersClient(sources: [source, base]);
+      try {
+        final got = await tested.check(jsonEncode(c['local']));
+        assert(got.status == c['status'] && got.comparedBy == c['field'] && got.source == source,
+            '${c['name']}: ${got.status}/${got.comparedBy} ${got.error}');
+      } finally { tested.close(); }
+    }
+    for (var i = 0; i < transport.length; i++) {
+      final tested = VersClient(sources: ['$base/transport/$i', base]);
+      try {
+        assert((await tested.getApp('demo'))['verCode'] == 2, transport[i]['name']);
+        assert((await tested.getAll())['apps']['demo']['verCode'] == 2, transport[i]['name']);
+      } finally { tested.close(); }
+    }
+    final fields = VersClient(sources: ['$base/fields/missing', '$base/fields/good']);
+    try {
+      assert(await fields.getField('demo','') == 'empty-key');
+      assert(await fields.getField('demo','flag') == false);
+      assert(await fields.getField('demo','nil') == null);
+      assert(jsonEncode(await fields.getField('demo','list')) == '[false,null,{"a":1}]');
+    } finally { fields.close(); }
+    print('Dart client: PASS (${cases.length} shared cases)');
   } finally {
     client.close();
     await server.close(force: true);

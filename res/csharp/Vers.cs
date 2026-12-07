@@ -61,7 +61,11 @@ namespace IQOnlineStudio.Vers
         {
             using (var text = new StringReader(raw))
             using (var reader = new JsonTextReader(text) { DateParseHandling = DateParseHandling.None })
-                return JObject.Load(reader);
+            {
+                JObject value = JObject.Load(reader);
+                if (reader.Read()) throw new Exception("trailing JSON data");
+                return value;
+            }
         }
 
         private static JObject ParseApp(string raw, string expected = null)
@@ -79,7 +83,7 @@ namespace IQOnlineStudio.Vers
 
         private static JObject ParseAll(string raw)
         {
-            JObject value = JObject.Parse(raw);
+            JObject value = ParseObject(raw);
             JToken schema = value["schemaVer"];
             JObject apps = value["apps"] as JObject;
             if (schema == null || schema.Type != JTokenType.Integer || schema.Value<int>() != SchemaVersion || apps == null)
@@ -234,19 +238,19 @@ namespace IQOnlineStudio.Vers
             return 0;
         }
 
-        private static DateTimeOffset? DateValue(JToken token)
+        private static long? DateValue(JToken token)
         {
             if (token == null || token.Type != JTokenType.String) return null;
             string s = token.Value<string>();
             DateTime date;
-            if (Regex.IsMatch(s, @"^\d{4}-\d{2}-\d{2}$"))
+            if (Regex.IsMatch(s, @"^[0-9]{4}-[0-9]{2}-[0-9]{2}\z"))
             {
                 if (!DateTime.TryParseExact(s, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out date))
                     return null;
-                return new DateTimeOffset(DateTime.SpecifyKind(date, DateTimeKind.Unspecified), TimeSpan.Zero);
+                return date.Ticks;
             }
 
-            Match m = Regex.Match(s, @"^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|([+-])(\d{2}):(\d{2}))$");
+            Match m = Regex.Match(s, @"^([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(Z|([+-])([0-9]{2}):([0-9]{2}))\z");
             if (!m.Success || !DateTime.TryParseExact(m.Groups[1].Value, "yyyy-MM-dd",
                 CultureInfo.InvariantCulture, DateTimeStyles.None, out date)) return null;
             int hour = Int32.Parse(m.Groups[2].Value);
@@ -259,7 +263,7 @@ namespace IQOnlineStudio.Vers
             {
                 int offsetHour = Int32.Parse(m.Groups[7].Value);
                 int offsetMinute = Int32.Parse(m.Groups[8].Value);
-                if (offsetHour > 14 || offsetMinute > 59 || (offsetHour == 14 && offsetMinute != 0))
+                if (offsetHour > 23 || offsetMinute > 59)
                     return null;
                 int sign = m.Groups[6].Value == "+" ? 1 : -1;
                 offsetMinutes = sign * (offsetHour * 60 + offsetMinute);
@@ -267,8 +271,7 @@ namespace IQOnlineStudio.Vers
 
             DateTime local = DateTime.SpecifyKind(date.AddHours(hour).AddMinutes(minute).AddSeconds(second),
                 DateTimeKind.Unspecified);
-            try { return new DateTimeOffset(local, TimeSpan.FromMinutes(offsetMinutes)); }
-            catch (ArgumentException) { return null; }
+            return local.Ticks - (long)offsetMinutes * TimeSpan.TicksPerMinute;
         }
 
         private static BigInteger? IntegerValue(JToken token)
@@ -293,7 +296,7 @@ namespace IQOnlineStudio.Vers
                 }
                 else if (name == "verDate")
                 {
-                    DateTimeOffset? x = DateValue(a), y = DateValue(b);
+                    long? x = DateValue(a), y = DateValue(b);
                     if (x.HasValue && y.HasValue) { field = name; return y.Value.CompareTo(x.Value); }
                 }
                 else if (a.Type == JTokenType.String && b.Type == JTokenType.String)

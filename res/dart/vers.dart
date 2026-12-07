@@ -99,8 +99,8 @@ int _unicodeCompare(String a, String b) {
 
 // Returns the local version compared with the remote version.
 int? _versionCompare(String a, String b) {
-  final allowed = RegExp(r'^[0-9.+_-]*$');
-  if (!allowed.hasMatch(a) || !allowed.hasMatch(b)) return _unicodeCompare(a, b);
+  final disallowed = RegExp(r'[^0-9.+_-]');
+  if (disallowed.hasMatch(a) || disallowed.hasMatch(b)) return _unicodeCompare(a, b);
   final leftOrder = _separatorOrder(a);
   final rightOrder = _separatorOrder(b);
   if (leftOrder.where(rightOrder.contains).join() !=
@@ -117,7 +117,7 @@ int? _versionCompare(String a, String b) {
 }
 
 int? _dateValue(dynamic value) {
-  if (value is! String) return null;
+  if (value is! String || value.contains('\n') || value.contains('\r')) return null;
   final dateOnly = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$').firstMatch(value);
   if (dateOnly != null) {
     try {

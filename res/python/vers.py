@@ -18,8 +18,8 @@ _RESERVED = {"con", "prn", "aux", "nul", "conin$", "conout$"}
 _RESERVED.update("com" + str(i) for i in range(1, 10))
 _RESERVED.update("lpt" + str(i) for i in range(1, 10))
 _VERSION_CHARS = set("0123456789.+-_")
-_DATE_ONLY = _re.compile(r"^\d{4}-\d{2}-\d{2}$")
-_DATE_TIME = _re.compile(r"^(\d{4}-\d{2}-\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|[+-]\d{2}:\d{2})$")
+_DATE_ONLY = _re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}$")
+_DATE_TIME = _re.compile(r"^([0-9]{4}-[0-9]{2}-[0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(Z|[+-][0-9]{2}:[0-9]{2})$")
 
 
 class VersError(Exception):
@@ -32,6 +32,14 @@ def valid_app(app):
     if any(ch not in _ALLOWED_APP for ch in app):
         return False
     return app.split(".", 1)[0] not in _RESERVED
+
+
+def _invalid_constant(value):
+    raise ValueError("invalid JSON constant: " + value)
+
+
+def _parse(raw):
+    return _json.loads(raw, parse_constant=_invalid_constant)
 
 
 def _schema_ok(value):
@@ -173,7 +181,7 @@ class VersClient:
             raise VersError("invalid app identifier")
 
         def validate(raw):
-            value = _validate_app(_json.loads(raw), app)
+            value = _validate_app(_parse(raw), app)
             if require_field is not None and require_field not in value:
                 raise VersError("field not found")
             return value
@@ -187,7 +195,7 @@ class VersClient:
         return self._fetch_app(app)[1]
 
     def get_field(self, app, field):
-        if not isinstance(field, str) or not field:
+        if not isinstance(field, str):
             raise VersError("invalid field name")
         return self._fetch_app(app, field)[1][field]
 
@@ -198,16 +206,16 @@ class VersClient:
         return self._fetch(app + "/" + encoded + ".txt", lambda raw: raw)[1]
 
     def get_raw_all(self):
-        return self._fetch("vers.json", lambda raw: _validate_all(_json.loads(raw)))[0]
+        return self._fetch("vers.json", lambda raw: _validate_all(_parse(raw)))[0]
 
     def get_all(self):
-        return self._fetch("vers.json", lambda raw: _validate_all(_json.loads(raw)))[1]
+        return self._fetch("vers.json", lambda raw: _validate_all(_parse(raw)))[1]
 
     def check(self, local_json):
         source = None
         remote = None
         try:
-            local = _json.loads(local_json) if isinstance(local_json, str) else local_json
+            local = _parse(local_json) if isinstance(local_json, str) else local_json
             _validate_app(local)
             _, remote, source = self._fetch_app(local["app"])
             result, field = compare_versions(local, remote)

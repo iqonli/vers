@@ -2,14 +2,18 @@ name: Verify PowerShell
 # Cross-language verification sweep: run this client independently.
 on:
   push:
-    paths: ["res/powershell/**", "tests/powershell/**", "tests/mock_server.py", ".github/workflows/verify-powershell.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/powershell/**", "tests/powershell/**", "tests/mock_server.py", ".github/workflows/verify-powershell.yml"]
   pull_request:
-    paths: ["res/powershell/**", "tests/powershell/**", "tests/mock_server.py", ".github/workflows/verify-powershell.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/powershell/**", "tests/powershell/**", "tests/mock_server.py", ".github/workflows/verify-powershell.yml"]
   workflow_dispatch:
 
 jobs:
   powershell:
     runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shell: [powershell, pwsh]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,6 +28,6 @@ jobs:
             catch { Start-Sleep -Seconds 1 }
           }
           if ($process.HasExited) { throw "Mock server exited unexpectedly" }
-      - name: Run Windows PowerShell 5.1 tests
-        shell: powershell
+      - name: Run PowerShell conformance tests
+        shell: ${{ matrix.shell }}
         run: .\tests\powershell\test.ps1

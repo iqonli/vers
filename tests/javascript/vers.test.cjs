@@ -2,6 +2,15 @@ const assert = require("node:assert/strict");
 const http = require("node:http");
 const { VersClient, validApp } = require("../../res/javascript/vers.js");
 
+const ids = require("../identifiers.json");
+for (const value of ids.valid) assert.equal(validApp(value),true,value);
+for (const value of ids.invalid) assert.equal(validApp(value),false,value);
+const cases = require("../conformance.json");
+const transport = require("../transport.json");
+assert.equal(globalThis.Vers, undefined, "CommonJS import must not create a global");
+const browser = require("node:vm").createContext({});
+require("node:vm").runInContext(require("node:fs").readFileSync("res/javascript/vers.js", "utf8"), browser);
+assert.equal(typeof browser.Vers.VersClient, "function", "browser entry point");
 const remote = {
   schemaVer: 1, app: "demo", name: "Demo App", verCode: 2,
   verDate: "2026-12-07", verName: "1.2-3+4_5",
@@ -10,6 +19,21 @@ const remote = {
 const raw = JSON.stringify(remote);
 const all = JSON.stringify({schemaVer:1, apps:{demo:Object.fromEntries(Object.entries(remote).filter(([k])=>k!=="schemaVer"))}});
 const server = http.createServer((req,res) => {
+  if (req.url.startsWith("/fields/")) {
+    const value = {schemaVer:1,app:"demo",stamp:"2024-01-01T00:00:00Z"};
+    if (req.url.startsWith("/fields/good/")) Object.assign(value, {"":"empty-key",flag:false,nil:null,list:[false,null,{a:1}]});
+    res.end(JSON.stringify(value)); return;
+  }
+  if (req.url.startsWith("/slow/")) {
+    setTimeout(() => res.end(raw), 100); return;
+  }
+  if (req.url.startsWith("/transport/")) {
+    const c = transport[+req.url.split("/")[2]];
+    res.writeHead(c.status); res.end(req.url.endsWith("vers.json") ? c.all : c.app); return;
+  }
+  if (req.url.startsWith("/case/")) {
+    res.end(JSON.stringify(cases[+req.url.split("/")[2]].remote)); return;
+  }
   const routes = {
     "/bad/demo.json": '{"schemaVer":999,"app":"demo"}',
     "/bad/vers.json": '{"schemaVer":999,"apps":{}}',
@@ -52,6 +76,25 @@ const server = http.createServer((req,res) => {
     assert.equal(result.status,"ERROR");
     assert.equal(result.source,base);
     await assert.rejects(() => client.getApp("../demo"));
-    console.log("JavaScript client: PASS");
+    for (const [i, c] of cases.entries()) {
+      const source = base + "/case/" + i;
+      const result = await new VersClient({sources:[source, base]}).check(c.local);
+      assert.deepEqual([result.status, result.comparedBy], [c.status, c.field], c.name);
+      assert.equal(result.source, source, c.name);
+      assert.deepEqual(result.remote, c.remote, c.name);
+    }
+    for (const [i, c] of transport.entries()) {
+      const tested = new VersClient({sources:[base+"/transport/"+i,base]});
+      assert.deepEqual(await tested.getApp("demo"),remote,c.name);
+      assert.equal((await tested.getAll()).apps.demo.verCode,2,c.name);
+    }
+    const fields = new VersClient({sources:[base+"/fields/missing",base+"/fields/good"]});
+    for (const [key, value] of Object.entries({"":"empty-key",flag:false,nil:null,list:[false,null,{a:1}]})) {
+      assert.deepEqual(await fields.getField("demo",key),value,key);
+    }
+    assert.deepEqual(await new VersClient({sources:[base+"/slow",base],timeout:30}).getApp("demo"),remote);
+    await assert.rejects(new VersClient({sources:[base+"/missing",base+"/bad"]}).getApp("demo"),
+      e => e.message.includes(base+"/missing") && e.message.includes(base+"/bad"));
+    console.log(`JavaScript client: PASS (${cases.length} shared cases)`);
   } finally { server.close(); }
 })().catch(error => { console.error(error); process.exitCode=1; });

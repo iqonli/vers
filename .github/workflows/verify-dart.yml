@@ -2,9 +2,9 @@ name: Verify Dart
 # Cross-language verification sweep: run this client independently.
 on:
   push:
-    paths: ["res/dart/**", "tests/dart/**", ".github/workflows/verify-dart.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/dart/**", "tests/dart/**", ".github/workflows/verify-dart.yml"]
   pull_request:
-    paths: ["res/dart/**", "tests/dart/**", ".github/workflows/verify-dart.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/dart/**", "tests/dart/**", ".github/workflows/verify-dart.yml"]
   workflow_dispatch:
 
 jobs:

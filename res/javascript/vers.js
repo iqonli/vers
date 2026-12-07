@@ -2,7 +2,7 @@
 (function (root, factory) {
     var api = factory();
     if (typeof module === "object" && module.exports) module.exports = api;
-    if (root) root.Vers = api;
+    else if (root) root.Vers = api;
 }(typeof globalThis !== "undefined" ? globalThis : this, function () {
     "use strict";
 
@@ -14,9 +14,7 @@
         "https://iqonli.github.io/vers"
     ];
     var SCHEMA_VERSION = 1;
-    var APP_RE = /^[a-z0-9._~!$&'()+,;=@-]+$/;
     var RESERVED = /^(con|prn|aux|nul|conin\$|conout\$|com[1-9]|lpt[1-9])$/;
-    var VERSION_RE = /^[0-9.+_-]*$/;
 
     function VersError(message) {
         this.name = "VersError";
@@ -28,7 +26,7 @@
 
     function validApp(app) {
         if (typeof app !== "string" || !app || app === "." || app === ".." ||
-            app.charAt(app.length - 1) === "." || !APP_RE.test(app)) return false;
+            app.charAt(app.length - 1) === "." || /[^a-z0-9._~!$&'()+,;=@-]/.test(app)) return false;
         return !RESERVED.test(app.split(".")[0]);
     }
 
@@ -85,7 +83,7 @@
 
     function versionCompare(a, b) {
         if (typeof a !== "string" || typeof b !== "string") return null;
-        if (!VERSION_RE.test(a) || !VERSION_RE.test(b)) return unicodeCompare(a, b);
+        if (/[^0-9.+_-]/.test(a) || /[^0-9.+_-]/.test(b)) return unicodeCompare(a, b);
         var oa = separatorOrder(a), ob = separatorOrder(b);
         var common = Object.create(null), pa = [], pb = [];
         oa.forEach(function (c) { if (ob.indexOf(c) >= 0) common[c] = true; });
@@ -112,6 +110,7 @@
 
     function dateValue(value) {
         if (typeof value !== "string") return null;
+        if (/[\r\n]/.test(value)) return null;
         var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
         if (m) return makeUtc(+m[1], +m[2], +m[3], 0, 0, 0);
         m = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(Z|([+-])(\d{2}):(\d{2}))$/.exec(value);

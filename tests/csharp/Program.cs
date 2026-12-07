@@ -1,5 +1,12 @@
 using IQOnlineStudio.Vers;
 using Newtonsoft.Json.Linq;
+using Newtonsoft.Json;
+
+static JArray ReadCases(string raw)
+{
+    using var reader = new JsonTextReader(new StringReader(raw)) { DateParseHandling = DateParseHandling.None };
+    return JArray.Load(reader);
+}
 
 static void Assert(bool value, string message)
 {
@@ -31,4 +38,26 @@ result = client.Check("""{"schemaVer":1,"app":"demo","verCode":-1,"verDate":"202
 Assert(result.Status == "SAME" && result.ComparedBy == "verDate", "date offset: " + result.Status + "/" + result.ComparedBy + "/" + result.Error);
 result = client.Check("""{"schemaVer":1,"app":"demo"}""");
 Assert(result.Status == "ERROR" && result.Source == baseUrl, "incomparable");
-Console.WriteLine("C# client: PASS");
+var cases = ReadCases(client.GetFieldText("demo", "cases"));
+for (int i = 0; i < cases.Count; i++) {
+    var c = cases[i];
+    var source = baseUrl + "/case/" + i;
+    var got = new VersClient(new[] { source, baseUrl }).Check(c["local"]!.ToString());
+    Assert(got.Status == (string?)c["status"] && got.ComparedBy == (string?)c["field"] && got.Source == source && JToken.DeepEquals(got.Remote, c["remote"]),
+        c["name"] + ": " + got.Status + "/" + got.ComparedBy + " " + got.Error);
+}
+var ids = JObject.Parse(client.GetFieldText("demo", "ids"));
+foreach (var id in ids["valid"]!) Assert(VersClient.ValidApp((string)id!), "valid id " + id);
+foreach (var id in ids["invalid"]!) Assert(!VersClient.ValidApp((string)id!), "invalid id " + id);
+var transport = ReadCases(client.GetFieldText("demo", "transport"));
+for (int i = 0; i < transport.Count; i++) {
+    var tested = new VersClient(new[] { baseUrl+"/transport/"+i, baseUrl });
+    Assert((int)tested.GetApp("demo")["verCode"]! == 2, "app fallback " + transport[i]["name"]);
+    Assert((int)tested.GetAll()["apps"]!["demo"]!["verCode"]! == 2, "all fallback " + transport[i]["name"]);
+}
+var fields = new VersClient(new[] { baseUrl+"/fields/missing", baseUrl+"/fields/good" });
+Assert((string?)fields.GetField("demo", "") == "empty-key", "empty key fallback");
+Assert(fields.GetField("demo", "flag").Type == JTokenType.Boolean, "false field");
+Assert(fields.GetField("demo", "nil").Type == JTokenType.Null, "null field");
+Assert(fields.GetAll()["apps"]!["demo"]!["stamp"]!.Type == JTokenType.String, "merged date string");
+Console.WriteLine($"C# client: PASS ({cases.Count} shared cases)");

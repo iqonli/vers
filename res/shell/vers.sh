@@ -2,13 +2,14 @@
 # libiqonlivers POSIX Shell client. Requires curl, jq, awk and GNU date.
 # Source this file to use the vers_* functions.
 
-if [ -z "$(printenv VERS_SOURCES 2>/dev/null || true)" ]; then
+if [ -z "${VERS_SOURCES:-}" ]; then
     VERS_SOURCES="https://iqonli.com/vers https://iqonlivers.onrender.com https://raw.githubusercontent.com/iqonli/vers/main https://cdn.jsdelivr.net/gh/iqonli/vers@main https://iqonli.github.io/vers"
 fi
-if [ -z "$(printenv VERS_TIMEOUT 2>/dev/null || true)" ]; then VERS_TIMEOUT=5; fi
+if [ -z "${VERS_TIMEOUT:-}" ]; then VERS_TIMEOUT=5; fi
 
 vers_valid_app() {
-    awk -v app="$1" 'BEGIN {
+    VERS_APP_VALUE=$1 awk 'BEGIN {
+        app=ENVIRON["VERS_APP_VALUE"]
         allowed="abcdefghijklmnopqrstuvwxyz0123456789-._~!$&\047()+,;=@"
         if (app == "" || app == "." || app == ".." || substr(app,length(app),1) == ".") exit 1
         for (i=1; i<=length(app); i++) if (index(allowed,substr(app,i,1)) == 0) exit 1
@@ -21,25 +22,25 @@ vers_valid_app() {
 }
 
 vers_validate_app_file() {
-    jq -e --arg app "$2" '
-        type == "object" and
+    jq -se --arg app "$2" '
+        length == 1 and (.[0] | type == "object" and
         (.schemaVer | type == "number") and .schemaVer == 1 and
-        (.app | type == "string") and .app == $app
+        (.app | type == "string") and .app == $app)
     ' "$1" >/dev/null
 }
 
 vers_validate_all_file() {
-    jq -e '
+    jq -se '
         def validapp:
             type == "string" and
-            test("^[a-z0-9._~!$&\u0027()+,;=@-]+$") and
+            (test("[^a-z0-9._~!$&\u0027()+,;=@-]") | not) and length > 0 and
             . != "." and . != ".." and (endswith(".") | not) and
             (split(".")[0] as $b |
                 (["con","prn","aux","nul","conin$","conout$"] + [range(1;10)|"com"+tostring] + [range(1;10)|"lpt"+tostring] | index($b) == null));
-        type == "object" and
+        length == 1 and (.[0] | type == "object" and
         (.schemaVer | type == "number") and .schemaVer == 1 and
         (.apps | type == "object") and
-        (.apps | to_entries | all(.[]; (.key | validapp) and (.value | type == "object") and (.value.app | type == "string") and .value.app == .key))
+        (.apps | to_entries | all(.[]; (.key | validapp) and (.value | type == "object") and (.value.app | type == "string") and .value.app == .key)))
     ' "$1" >/dev/null
 }
 
@@ -52,9 +53,10 @@ vers_fetch() {
     errors=
     for source in $VERS_SOURCES; do
         vers_fetch_tmp=$(mktemp) || return 1
-        if curl -fsSL --connect-timeout "$VERS_TIMEOUT" --max-time "$VERS_TIMEOUT" \
+        if vers_http_status=$(curl -sSL --write-out '%{http_code}' --connect-timeout "$VERS_TIMEOUT" --max-time "$VERS_TIMEOUT" \
             -H 'Cache-Control: no-cache' -H 'Accept: application/json, text/plain, */*' \
-            "$source/$path" -o "$vers_fetch_tmp" 2>/dev/null && "$validator" "$vers_fetch_tmp" "$@"; then
+            "$source/$path" -o "$vers_fetch_tmp" 2>/dev/null) &&
+            [ "$vers_http_status" -ge 200 ] && [ "$vers_http_status" -lt 300 ] && "$validator" "$vers_fetch_tmp" "$@" 2>/dev/null; then
             VERS_SOURCE=$source
             cat "$vers_fetch_tmp"
             rm -f "$vers_fetch_tmp"
@@ -67,41 +69,43 @@ vers_fetch() {
     return 1
 }
 
-vers_get_raw_app() {
+vers_get_raw_app() (
     vers_valid_app "$1" || { echo "invalid app identifier" >&2; return 1; }
     vers_fetch "$1.json" vers_validate_app_file "$1"
+)
+
+vers_get_app() (
+    vers_parsed_raw=$(vers_get_raw_app "$1") || return 1
+    printf '%s' "$vers_parsed_raw" | jq .
+)
+
+vers_validate_field_file() {
+    vers_validate_app_file "$1" "$2" && jq -e --arg field "$3" 'has($field)' "$1" >/dev/null
 }
 
-vers_get_app() {
-    vers_get_raw_app "$1" | jq .
-}
+vers_get_field() (
+    vers_valid_app "$1" || return 1
+    vers_field_raw=$(vers_fetch "$1.json" vers_validate_field_file "$1" "$2") || return 1
+    printf '%s' "$vers_field_raw" | jq --arg field "$2" '.[$field]'
+)
 
-vers_get_field() {
-    app=$1
-    field=$2
-    vers_valid_app "$app" || return 1
-    [ -n "$field" ] || { echo "invalid field name" >&2; return 1; }
-    vers_get_raw_app "$app" | jq -e --arg field "$field" '
-        if has($field) then .[$field] else error("field not found") end
-    '
-}
-
-vers_get_field_text() {
+vers_get_field_text() (
     app=$1
     field=$2
     vers_valid_app "$app" || return 1
     case "$field" in ""|*/*|*\\*) echo "invalid app or field name" >&2; return 1 ;; esac
     encoded=$(jq -nr --arg value "$field" '$value | @uri') || return 1
     vers_fetch "$app/$encoded.txt" vers_accept_file
-}
+)
 
-vers_get_raw_all() {
+vers_get_raw_all() (
     vers_fetch "vers.json" vers_validate_all_file
-}
+)
 
-vers_get_all() {
-    vers_get_raw_all | jq .
-}
+vers_get_all() (
+    vers_parsed_raw=$(vers_get_raw_all) || return 1
+    printf '%s' "$vers_parsed_raw" | jq .
+)
 
 vers_decimal_compare() {
     awk -v a="$1" -v b="$2" 'BEGIN {
@@ -109,15 +113,15 @@ vers_decimal_compare() {
         if (a == "") a="0"; if (b == "") b="0"
         if (length(b) > length(a)) print 1
         else if (length(b) < length(a)) print -1
-        else if (b == a) print 0
-        else print (b > a ? 1 : -1)
+        else if (("x" b) == ("x" a)) print 0
+        else print (("x" b) > ("x" a) ? 1 : -1)
     }'
 }
 
 vers_version_compare() {
     a=$1
     b=$2
-    if ! printf '%s' "$a$b" | LC_ALL=C grep -Eq '^[0-9.+_-]*$'; then
+    if ! jq -en --arg a "$a" --arg b "$b" '($a + $b | test("[^0-9.+_-]") | not)' >/dev/null; then
         jq -nr --arg a "$a" --arg b "$b" '
             ($a | explode) as $aa | ($b | explode) as $bb |
             if $aa == $bb then 0 elif $aa > $bb then -1 else 1 end
@@ -153,7 +157,7 @@ vers_version_compare() {
             if (x=="") x="0"; if (y=="") y="0"
             if (length(y)>length(x)) { print 1; exit }
             if (length(y)<length(x)) { print -1; exit }
-            if (y!=x) { print (y>x?1:-1); exit }
+            if (("x" y)!=("x" x)) { print (("x" y)>("x" x)?1:-1); exit }
         }
         print 0
     }'
@@ -161,6 +165,8 @@ vers_version_compare() {
 
 vers_date_epoch() {
     value=$1
+    case "$value" in *'
+'*) return 1 ;; esac
     case "$value" in
         ????-??-??)
             printf '%s' "$value" | LC_ALL=C grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || return 1
@@ -207,8 +213,10 @@ vers_compare_records() {
                 fi
                 ;;
             verDate)
-                av=$(printf '%s' "$a" | jq -r 'if type=="string" then . else empty end')
-                bv=$(printf '%s' "$b" | jq -r 'if type=="string" then . else empty end')
+                av=$(printf '%s' "$a" | jq -j 'if type=="string" then . else empty end'; printf '.')
+                av=${av%.}
+                bv=$(printf '%s' "$b" | jq -j 'if type=="string" then . else empty end'; printf '.')
+                bv=${bv%.}
                 if [ -n "$av" ] && [ -n "$bv" ]; then
                     da=$(vers_date_epoch "$av") || da=
                     db=$(vers_date_epoch "$bv") || db=
@@ -223,8 +231,10 @@ vers_compare_records() {
                 fi
                 ;;
             *)
-                av=$(printf '%s' "$a" | jq -r 'if type=="string" then . else empty end')
-                bv=$(printf '%s' "$b" | jq -r 'if type=="string" then . else empty end')
+                av=$(printf '%s' "$a" | jq -j 'if type=="string" then . else empty end'; printf '.')
+                av=${av%.}
+                bv=$(printf '%s' "$b" | jq -j 'if type=="string" then . else empty end'; printf '.')
+                bv=${bv%.}
                 if [ -n "$av" ] || [ "$a" = '""' ]; then
                     if [ -n "$bv" ] || [ "$b" = '""' ]; then
                         cmp=$(vers_version_compare "$av" "$bv") || continue
@@ -238,33 +248,37 @@ vers_compare_records() {
     return 1
 }
 
-vers_check() {
+vers_error() {
+    jq -n --arg error "$1" '{status:"ERROR",comparedBy:null,source:null,remote:null,error:$error}'
+}
+
+vers_check() (
     local_json=$1
-    if ! printf '%s' "$local_json" | jq -e '
-        type == "object" and (.schemaVer | type == "number") and .schemaVer == 1 and
-        (.app | type == "string")
+    if ! printf '%s' "$local_json" | jq -se '
+        length == 1 and (.[0] | type == "object" and (.schemaVer | type == "number") and .schemaVer == 1 and
+        (.app | type == "string"))
     ' >/dev/null; then
-        printf '%s\n' '{"status":"ERROR","error":"invalid local app or schema"}'
+        vers_error "invalid local app or schema"
         return 1
     fi
     app=$(printf '%s' "$local_json" | jq -er '.app | select(type=="string")') || {
-        printf '%s\n' '{"status":"ERROR","error":"invalid local app"}'
+        vers_error "invalid local app"
         return 1
     }
     vers_valid_app "$app" || {
-        printf '%s\n' '{"status":"ERROR","error":"invalid local app"}'
+        vers_error "invalid local app"
         return 1
     }
     vers_check_tmp=$(mktemp) || return 1
     if ! vers_fetch "$app.json" vers_validate_app_file "$app" >"$vers_check_tmp"; then
         rm -f "$vers_check_tmp"
-        printf '%s\n' '{"status":"ERROR","error":"all data sources failed"}'
+        vers_error "all data sources failed: $errors"
         return 1
     fi
     remote=$(cat "$vers_check_tmp")
     rm -f "$vers_check_tmp"
     compared=$(vers_compare_records "$local_json" "$remote") || {
-        printf '%s\n' '{"status":"ERROR","error":"no comparable version field"}'
+        jq -n --arg source "$VERS_SOURCE" --argjson remote "$remote" '{status:"ERROR",comparedBy:null,source:$source,remote:$remote,error:"no comparable version field"}'
         return 1
     }
     set -- $compared
@@ -276,4 +290,4 @@ vers_check() {
     fi
     jq -n --arg status "$status" --arg field "$field" --arg source "$VERS_SOURCE" \
         --argjson remote "$remote" '{status:$status,comparedBy:$field,source:$source,remote:$remote,error:null}'
-}
+)

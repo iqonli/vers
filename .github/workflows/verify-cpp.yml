@@ -2,20 +2,24 @@ name: Verify C++
 # Cross-language verification sweep: run this client independently.
 on:
   push:
-    paths: ["res/cpp/**", "tests/cpp/**", "tests/mock_server.py", ".github/workflows/verify-cpp.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/cpp/**", "tests/cpp/**", "tests/mock_server.py", ".github/workflows/verify-cpp.yml"]
   pull_request:
-    paths: ["res/cpp/**", "tests/cpp/**", "tests/mock_server.py", ".github/workflows/verify-cpp.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/cpp/**", "tests/cpp/**", "tests/mock_server.py", ".github/workflows/verify-cpp.yml"]
   workflow_dispatch:
 
 jobs:
   cpp:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        compiler: [g++, clang++]
     steps:
       - uses: actions/checkout@v4
       - name: Install compiler and dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y g++ libcurl4-openssl-dev nlohmann-json3-dev pkg-config
+          sudo apt-get install -y g++ clang libcurl4-openssl-dev nlohmann-json3-dev pkg-config
       - name: Compile and run C++11 integration tests
         run: |
           python3 tests/mock_server.py >/tmp/vers-mock.log 2>&1 &
@@ -23,5 +27,5 @@ jobs:
           trap 'kill "$server_pid" 2>/dev/null || true' EXIT
           for i in $(seq 1 30); do curl -fsS http://127.0.0.1:8765/demo.json >/dev/null && break; sleep 1; done
           curl -fsS http://127.0.0.1:8765/demo.json >/dev/null || { cat /tmp/vers-mock.log; exit 1; }
-          g++ -std=c++11 -Wall -Wextra -pedantic tests/cpp/vers_test.cpp $(pkg-config --cflags --libs libcurl) -o /tmp/vers-cpp-test
+          ${{ matrix.compiler }} -std=c++11 -Wall -Wextra -pedantic tests/cpp/vers_test.cpp $(pkg-config --cflags --libs libcurl) -o /tmp/vers-cpp-test
           /tmp/vers-cpp-test

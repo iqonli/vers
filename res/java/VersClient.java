@@ -59,7 +59,15 @@ public final class VersClient {
     }
 
     private static JsonObject parseObject(String raw) {
-        JsonElement parsed = JsonParser.parseString(raw);
+        com.google.gson.stream.JsonReader reader = new com.google.gson.stream.JsonReader(new java.io.StringReader(raw));
+        reader.setStrictness(Strictness.STRICT);
+        JsonElement parsed;
+        try {
+            parsed = new Gson().fromJson(reader, JsonElement.class);
+            if (reader.peek() != com.google.gson.stream.JsonToken.END_DOCUMENT)
+                throw new IllegalArgumentException("trailing JSON data");
+        } catch (java.io.IOException ex) { throw new IllegalArgumentException("invalid JSON", ex); }
+        if (parsed == null) throw new IllegalArgumentException("empty JSON");
         if (!parsed.isJsonObject()) throw new IllegalArgumentException("JSON root must be an object");
         return parsed.getAsJsonObject();
     }

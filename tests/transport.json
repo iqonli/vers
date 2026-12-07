@@ -1,0 +1,116 @@
+[
+  {
+    "name": "server error",
+    "app": "{\"schemaVer\":1,\"app\":\"demo\"}",
+    "all": "{\"schemaVer\":1,\"apps\":{\"demo\":{\"app\":\"demo\"}}}",
+    "status": 500
+  },
+  {
+    "name": "not found",
+    "app": "{\"schemaVer\":1,\"app\":\"demo\"}",
+    "all": "{\"schemaVer\":1,\"apps\":{\"demo\":{\"app\":\"demo\"}}}",
+    "status": 404
+  },
+  {
+    "name": "empty",
+    "app": "",
+    "all": "",
+    "status": 200
+  },
+  {
+    "name": "malformed",
+    "app": "{",
+    "all": "{",
+    "status": 200
+  },
+  {
+    "name": "trailing document",
+    "app": "{\"schemaVer\":1,\"app\":\"demo\"} {}",
+    "all": "{\"schemaVer\":1,\"apps\":{\"demo\":{\"app\":\"demo\"}}} {}",
+    "status": 200
+  },
+  {
+    "name": "root null",
+    "app": "null",
+    "all": "null",
+    "status": 200
+  },
+  {
+    "name": "root []",
+    "app": "[]",
+    "all": "[]",
+    "status": 200
+  },
+  {
+    "name": "root true",
+    "app": "true",
+    "all": "true",
+    "status": 200
+  },
+  {
+    "name": "root \"text\"",
+    "app": "\"text\"",
+    "all": "\"text\"",
+    "status": 200
+  },
+  {
+    "name": "invalid structure {}",
+    "app": "{}",
+    "all": "{}",
+    "status": 200
+  },
+  {
+    "name": "invalid structure {\"schemaVer\":2,\"app\":\"demo\"}",
+    "app": "{\"schemaVer\":2,\"app\":\"demo\"}",
+    "all": "{\"schemaVer\":2,\"app\":\"demo\"}",
+    "status": 200
+  },
+  {
+    "name": "invalid structure {\"schemaVer\":\"1\",\"app\":\"demo\"}",
+    "app": "{\"schemaVer\":\"1\",\"app\":\"demo\"}",
+    "all": "{\"schemaVer\":\"1\",\"app\":\"demo\"}",
+    "status": 200
+  },
+  {
+    "name": "invalid structure {\"schemaVer\":true,\"app\":\"demo\"}",
+    "app": "{\"schemaVer\":true,\"app\":\"demo\"}",
+    "all": "{\"schemaVer\":true,\"app\":\"demo\"}",
+    "status": 200
+  },
+  {
+    "name": "invalid structure {\"schemaVer\":1,\"app\":\"other\"}",
+    "app": "{\"schemaVer\":1,\"app\":\"other\"}",
+    "all": "{\"schemaVer\":1,\"app\":\"other\"}",
+    "status": 200
+  },
+  {
+    "name": "invalid structure {\"schemaVer\":1,\"app\":null}",
+    "app": "{\"schemaVer\":1,\"app\":null}",
+    "all": "{\"schemaVer\":1,\"app\":null}",
+    "status": 200
+  },
+  {
+    "name": "invalid merged record",
+    "app": "{}",
+    "all": "{\"schemaVer\":1,\"apps\":{\"demo\":{\"app\":\"other\"}}}",
+    "status": 200
+  },
+  {
+    "name": "invalid merged id",
+    "app": "{}",
+    "all": "{\"schemaVer\":1,\"apps\":{\"Demo\":{\"app\":\"Demo\"}}}",
+    "status": 200
+  },
+  {
+    "name": "invalid merged apps",
+    "app": "{}",
+    "all": "{\"schemaVer\":1,\"apps\":[]}",
+    "status": 200
+  },
+  {
+    "name": "redirect without location",
+    "app": "{\"schemaVer\":1,\"app\":\"demo\"}",
+    "all": "{\"schemaVer\":1,\"apps\":{\"demo\":{\"app\":\"demo\"}}}",
+    "status": 302
+  }
+]

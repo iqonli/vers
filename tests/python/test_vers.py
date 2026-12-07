@@ -61,5 +61,43 @@ class VersTests(unittest.TestCase):
             CLIENT.get_app("../demo")
         self.assertEqual(CLIENT.check("{}")["status"], "ERROR")
 
+
+class ConformanceTests(unittest.TestCase):
+    def test_shared_cases(self):
+        from pathlib import Path
+        cases = json.loads(Path("tests/conformance.json").read_text(encoding="utf-8"))
+        for i, case in enumerate(cases):
+            with self.subTest(case=case["name"]):
+                client = VersClient([BASE + "/case/" + str(i), BASE], timeout=2)
+                result = client.check(case["local"])
+                self.assertEqual((result["status"], result["comparedBy"]), (case["status"], case["field"]))
+                self.assertEqual(result["source"], BASE + "/case/" + str(i))
+                self.assertEqual(result["remote"], case["remote"])
+
+    def test_shared_identifiers(self):
+        from pathlib import Path
+        ids = json.loads(Path("tests/identifiers.json").read_text(encoding="utf-8"))
+        for value in ids['valid']:
+            self.assertTrue(valid_app(value), repr(value))
+        for value in ids['invalid']:
+            self.assertFalse(valid_app(value), repr(value))
+
+    def test_transport_fallback(self):
+        from pathlib import Path
+        for i, c in enumerate(json.loads(Path("tests/transport.json").read_text(encoding="utf-8"))):
+            with self.subTest(case=c["name"]):
+                client = VersClient([BASE+"/transport/"+str(i), BASE])
+                self.assertEqual(client.get_app("demo"), REMOTE)
+                self.assertEqual(client.get_all()["apps"]["demo"]["verCode"], 2)
+                with self.assertRaises(VersError):
+                    VersClient([BASE+"/transport/"+str(i)]).get_app("demo")
+
+    def test_fields(self):
+        c = VersClient([BASE + "/fields/missing", BASE + "/fields/good"])
+        for key, expected in {"": "empty-key", "flag": False, "nil": None, "list": [False, None, {"a": 1}]}.items():
+            self.assertEqual(c.get_field("demo", key), expected)
+        self.assertEqual(c.get_all()["apps"]["demo"]["stamp"], "2024-01-01T00:00:00Z")
+        self.assertEqual(VersClient([BASE+"/redirect"]).get_app("demo")["app"], "demo")
+
 if __name__ == "__main__":
     unittest.main()

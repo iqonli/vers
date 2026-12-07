@@ -2,9 +2,9 @@ name: Verify POSIX Shell
 # Cross-language verification sweep: run this client independently.
 on:
   push:
-    paths: ["res/shell/**", "tests/shell/**", "tests/mock_server.py", ".github/workflows/verify-shell.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/shell/**", "tests/shell/**", "tests/mock_server.py", ".github/workflows/verify-shell.yml"]
   pull_request:
-    paths: ["res/shell/**", "tests/shell/**", "tests/mock_server.py", ".github/workflows/verify-shell.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/shell/**", "tests/shell/**", "tests/mock_server.py", ".github/workflows/verify-shell.yml"]
   workflow_dispatch:
 
 jobs:

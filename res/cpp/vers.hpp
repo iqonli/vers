@@ -99,15 +99,15 @@ public:
     }
 
     std::string getRawApp(const std::string& app) const {
-        return fetch_app(app, "").raw;
+        return fetch_app(app, NULL).raw;
     }
 
     json getApp(const std::string& app) const {
-        return fetch_app(app, "").value;
+        return fetch_app(app, NULL).value;
     }
 
     json getField(const std::string& app, const std::string& field) const {
-        return fetch_app(app, field).value.at(field);
+        return fetch_app(app, &field).value.at(field);
     }
 
     std::string getFieldText(const std::string& app, const std::string& field) const {
@@ -147,7 +147,7 @@ public:
         json remote;
         try {
             validate_app(local);
-            FetchResult fetched = fetch_app(local.at("app").get<std::string>(), "");
+            FetchResult fetched = fetch_app(local.at("app").get<std::string>(), NULL);
             source = fetched.source;
             remote = fetched.value;
             std::string field;
@@ -204,12 +204,12 @@ private:
         throw std::runtime_error("all data sources failed: " + errors.str());
     }
 
-    FetchResult fetch_app(const std::string& app, const std::string& required_field) const {
+    FetchResult fetch_app(const std::string& app, const std::string* required_field) const {
         if (!valid_app(app)) throw std::runtime_error("invalid app identifier");
         return fetch(app + ".json", [&](const std::string& raw) {
             json value = json::parse(raw);
             validate_app(value, app);
-            if (!required_field.empty() && !value.contains(required_field))
+            if (required_field && !value.contains(*required_field))
                 throw std::runtime_error("field not found");
             return value;
         });

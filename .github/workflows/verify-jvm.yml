@@ -2,9 +2,9 @@ name: Verify Java and Kotlin
 # Cross-language verification sweep: run this client independently.
 on:
   push:
-    paths: ["res/java/**", "res/kotlin/**", "tests/jvm/**", ".github/workflows/verify-jvm.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/java/**", "res/kotlin/**", "tests/jvm/**", "tests/mock_server.py", ".github/workflows/verify-jvm.yml"]
   pull_request:
-    paths: ["res/java/**", "res/kotlin/**", "tests/jvm/**", ".github/workflows/verify-jvm.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "res/java/**", "res/kotlin/**", "tests/jvm/**", "tests/mock_server.py", ".github/workflows/verify-jvm.yml"]
   workflow_dispatch:
 
 jobs:

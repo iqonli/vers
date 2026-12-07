@@ -2,9 +2,9 @@ name: Verify CMD wrapper
 # Cross-language verification sweep: run this client independently.
 on:
   push:
-    paths: ["res/cmd/**", "res/powershell/**", "tests/mock_server.py", ".github/workflows/verify-cmd.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "tests/cmd/**", "res/cmd/**", "res/powershell/**", "tests/mock_server.py", ".github/workflows/verify-cmd.yml"]
   pull_request:
-    paths: ["res/cmd/**", "res/powershell/**", "tests/mock_server.py", ".github/workflows/verify-cmd.yml"]
+    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "tests/cmd/**", "res/cmd/**", "res/powershell/**", "tests/mock_server.py", ".github/workflows/verify-cmd.yml"]
   workflow_dispatch:
 
 jobs:
@@ -24,11 +24,5 @@ jobs:
             catch { Start-Sleep -Seconds 1 }
           }
           if ($process.HasExited) { throw "Mock server exited unexpectedly" }
-      - name: Exercise CMD entry point
-        shell: powershell
-        run: |
-          $output = cmd /c "res\cmd\vers.cmd -Command app -App demo -Sources http://127.0.0.1:8765"
-          if ($LASTEXITCODE -ne 0) { throw "CMD wrapper failed with exit code $LASTEXITCODE" }
-          $data = $output | ConvertFrom-Json
-          if ($data.app -ne "demo" -or $data.name -ne "Demo App") { throw "Unexpected CMD wrapper output" }
-          Write-Host "CMD wrapper: PASS"
+      - name: Exercise CMD entry point and shared conformance suite
+        run: python tests/cmd/test_cmd.py
