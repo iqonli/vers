@@ -51,7 +51,7 @@ function Test-VersSchema($Value) {
 function Assert-VersApp($Value, [string]$Expected = $null) {
     if (-not (Test-VersSchema $Value)) { throw "unsupported or missing schemaVer" }
     if ($Value.app -isnot [string] -or -not (Test-VersApp $Value.app) -or
-        ($null -ne $Expected -and $Value.app -cne $Expected)) {
+        (-not [string]::IsNullOrEmpty($Expected) -and $Value.app -cne $Expected)) {
         throw "invalid or mismatched app"
     }
     return $Value

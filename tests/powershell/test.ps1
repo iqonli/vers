@@ -20,12 +20,7 @@ Assert ((Get-VersFieldText "demo" "empty") -eq "") "empty TXT"
 Assert ((Get-VersAll).apps.demo.app -eq "demo") "all apps"
 Assert ((Get-VersRawAll).Contains('"apps"')) "raw all"
 
-$remoteDebug = Get-VersApp "demo"
-$localCodeDebug = Get-VersInteger 1
-$remoteCodeDebug = Get-VersInteger $remoteDebug.verCode
-Write-Host ("CODE_TYPES local=" + (1).GetType().FullName + " remote=" + $remoteDebug.verCode.GetType().FullName + " parsedLocal=" + $(if ($null -eq $localCodeDebug) { "null" } else { $localCodeDebug.GetType().FullName }) + " parsedRemote=" + $(if ($null -eq $remoteCodeDebug) { "null" } else { $remoteCodeDebug.GetType().FullName }))
 $result = Test-VersUpdate '{"schemaVer":1,"app":"demo","verCode":1,"verDate":"1900-01-01","verFull":"0"}'
-Write-Host ("RESULT status=" + $result.Status + " field=" + $result.ComparedBy + " error=" + $result.Error + " remote=" + $result.Remote.verCode)
 Assert ($result.Status -eq "UPDATE" -and $result.ComparedBy -eq "verCode") "verCode direction/priority"
 $result = Test-VersUpdate '{"schemaVer":1,"app":"demo","verCode":3}'
 Assert ($result.Status -eq "OLDER") "older"
