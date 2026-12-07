@@ -1,7 +1,8 @@
 param(
     [ValidateSet("raw-app","app","field","field-text","raw-all","all","check")]
     [string]$Command,
-    [string]$App,
+    [Alias("App")]
+    [string]$AppId,
     [string]$Field,
     [string]$LocalJson,
     [string[]]$Sources,
@@ -269,10 +270,10 @@ function Test-VersUpdate([string]$Json) {
 
 if ($Command) {
     switch ($Command) {
-        "raw-app" { Get-VersRawApp $App }
-        "app" { Get-VersApp $App | ConvertTo-Json -Depth 100 }
-        "field" { Get-VersField $App $Field | ConvertTo-Json -Depth 100 }
-        "field-text" { Get-VersFieldText $App $Field }
+        "raw-app" { Get-VersRawApp $AppId }
+        "app" { Get-VersApp $AppId | ConvertTo-Json -Depth 100 }
+        "field" { Get-VersField $AppId $Field | ConvertTo-Json -Depth 100 }
+        "field-text" { Get-VersFieldText $AppId $Field }
         "raw-all" { Get-VersRawAll }
         "all" { Get-VersAll | ConvertTo-Json -Depth 100 }
         "check" {
