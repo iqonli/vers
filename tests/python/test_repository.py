@@ -36,12 +36,33 @@ class RepositoryTests(unittest.TestCase):
             if path.is_file() and path.suffix in code:
                 self.assertNotRegex(path.read_text(encoding='utf-8'), r'https?://', str(path))
 
+    def test_shared_source_list(self):
+        from urllib.parse import urlsplit
+        sources = json.loads(Path('lib/sources.json').read_text(encoding='utf-8'))
+        from vers import VersClient
+        client = VersClient(sources=sources)
+        self.assertEqual(list(client.sources),sources)
+        client.set_sources([])
+        self.assertTrue(sources)
+        self.assertIsInstance(sources,list)
+        self.assertTrue(sources)
+        self.assertEqual(len(sources),len(set(sources)))
+        for source in sources:
+            self.assertIsInstance(source,str)
+            url = urlsplit(source)
+            self.assertEqual(url.scheme,'https')
+            self.assertTrue(url.netloc)
+            self.assertFalse(url.query)
+            self.assertFalse(url.fragment)
+            self.assertFalse(source.endswith('/'))
+            self.assertFalse(url.path.endswith('.json'))
+
     def test_license_headers(self):
         code = {'.py','.java','.cs','.kt','.kts','.go','.dart','.js','.cjs','.cpp','.hpp','.sh','.ps1','.cmd','.yml','.yaml','.csproj'}
         names = subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard'],text=True).splitlines()
         for name in names:
             path = Path(name)
-            if not path.is_file() or not (name.startswith(('lib/','tests/','.github/'))):
+            if not path.is_file() or not (name.startswith(('lib/','tests/','tools/','.github/'))):
                 continue
             if path.suffix not in code and path.name != 'go.mod':
                 continue

@@ -25,9 +25,9 @@ name: Verify Python
 # Cross-language verification sweep: run this client independently.
 on:
   push:
-    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "lib/python/**", "tests/python/**", "a/**", "LICENSE", "tests/mock_server.py", ".github/workflows/verify-python.yml"]
+    paths: ["lib/sources.json", "tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "lib/python/**", "tests/python/**", "a/**", "LICENSE", "tests/mock_server.py", ".github/workflows/verify-python.yml"]
   pull_request:
-    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "lib/python/**", "tests/python/**", "a/**", "LICENSE", "tests/mock_server.py", ".github/workflows/verify-python.yml"]
+    paths: ["lib/sources.json", "tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "lib/python/**", "tests/python/**", "a/**", "LICENSE", "tests/mock_server.py", ".github/workflows/verify-python.yml"]
   workflow_dispatch:
 
 jobs:

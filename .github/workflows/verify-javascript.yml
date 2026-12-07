@@ -25,9 +25,9 @@ name: Verify JavaScript
 # Cross-language verification sweep: run this client independently.
 on:
   push:
-    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "lib/javascript/**", "tests/javascript/**", ".github/workflows/verify-javascript.yml"]
+    paths: ["lib/sources.json", "tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "lib/javascript/**", "tests/javascript/**", ".github/workflows/verify-javascript.yml"]
   pull_request:
-    paths: ["tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "lib/javascript/**", "tests/javascript/**", ".github/workflows/verify-javascript.yml"]
+    paths: ["lib/sources.json", "tests/conformance.json", "tests/identifiers.json", "tests/transport.json", "standard.md", "lib/javascript/**", "tests/javascript/**", ".github/workflows/verify-javascript.yml"]
   workflow_dispatch:
 
 jobs:
