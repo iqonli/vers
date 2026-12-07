@@ -47,7 +47,8 @@ jobs:
           python-version: "3.12"
       - name: Compile and run Java conformance tests
         run: |
-          curl -fsSL --retry 2 -o /tmp/gson.jar https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar
+          curl -fsSL -o /tmp/gson.jar https://repo.maven.apache.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar ||
+            curl -fsSL -o /tmp/gson.jar https://repo1.maven.org/maven2/com/google/code/gson/gson/2.11.0/gson-2.11.0.jar
           mkdir -p /tmp/vers-java
           javac -source 8 -target 8 -cp /tmp/gson.jar -d /tmp/vers-java lib/java/VersClient.java tests/java/VersJavaTest.java
           python tests/mock_server.py >/tmp/vers-mock.log 2>&1 &
