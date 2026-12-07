@@ -111,6 +111,7 @@ function Get-VersApp([string]$Id) {
     $fetched = Get-VersAppInternal $Id
     $value = ConvertFrom-Json -InputObject ([string]$fetched.Raw) -ErrorAction Stop
     if ($null -eq $value -or $value -isnot [pscustomobject]) { throw "invalid app JSON" }
+    Write-Host ("Get-VersApp parsed type: " + $value.GetType().FullName)
     Write-Output -NoEnumerate $value
 }
 

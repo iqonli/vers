@@ -11,6 +11,8 @@ foreach ($bad in @("", ".", "..", "Demo", "demo/", "con", "com1", "name.")) {
     Assert (-not (Test-VersApp $bad)) "reject $bad"
 }
 $raw = Get-VersRawApp "demo"
+$direct = ConvertFrom-Json -InputObject $raw
+Write-Host ("Direct parse type: " + $direct.GetType().FullName)
 Assert ($raw.Contains('"schemaVer":1')) "raw app"
 $app = Get-VersApp "demo"
 Write-Host ("Parsed app object: " + (ConvertTo-Json -InputObject $app -Depth 10 -Compress))
