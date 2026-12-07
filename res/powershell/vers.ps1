@@ -111,8 +111,7 @@ function Get-VersApp([string]$Id) {
     $fetched = Get-VersAppInternal $Id
     $value = ConvertFrom-Json -InputObject ([string]$fetched.Raw) -ErrorAction Stop
     if ($null -eq $value -or $value -isnot [pscustomobject]) { throw "invalid app JSON" }
-    Write-Host ("Get-VersApp parsed type: " + $value.GetType().FullName)
-    Write-Output -NoEnumerate $value
+    return $value
 }
 
 function Get-VersField([string]$Id, [string]$Name) {
@@ -137,7 +136,7 @@ function Get-VersRawAll() {
 function Get-VersAll() {
     $fetched = Invoke-VersFetch "vers.json" { param($raw) Assert-VersAll $raw | Out-Null; return $raw }
     $value = ConvertFrom-Json -InputObject ([string]$fetched.Raw) -ErrorAction Stop
-    Write-Output -NoEnumerate $value
+    return $value
 }
 
 function Get-VersDecimalCompare([string]$A, [string]$B) {

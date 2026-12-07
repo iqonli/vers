@@ -15,7 +15,7 @@ $direct = ConvertFrom-Json -InputObject $raw
 Write-Host ("Direct parse type: " + $direct.GetType().FullName)
 Assert ($raw.Contains('"schemaVer":1')) "raw app"
 $app = Get-VersApp "demo"
-Write-Host ("Parsed app object: " + (ConvertTo-Json -InputObject $app -Depth 10 -Compress))
+Write-Host ("APP_TYPE=" + $app.GetType().FullName + " PROPS=" + ($app.PSObject.Properties.Name -join ",") + " NAME=[" + $app.name + "]")
 Assert ($app.name -eq "Demo App") "parsed app"
 Assert ((Get-VersField "demo" "note") -eq "from-json") "JSON field"
 Assert ((Get-VersFieldText "demo" "note") -eq ("plain text; not JSON" + [char]10)) "plain TXT"
