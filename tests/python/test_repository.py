@@ -43,8 +43,9 @@ class RepositoryTests(unittest.TestCase):
         from vers import VersClient
         for values in sources.values():
             self.assertEqual(list(VersClient(sources=values).sources), values)
-            self.assertEqual(len(values), 13)
+            self.assertEqual(len(values), 12)
             self.assertEqual(len(values), len(set(values)))
+            self.assertNotIn('https://iqonlivers.netlify.app', values)
             for source in values:
                 url = urlsplit(source)
                 self.assertEqual(url.scheme, 'https')
@@ -53,7 +54,10 @@ class RepositoryTests(unittest.TestCase):
                 self.assertFalse(source.endswith('/'))
                 self.assertFalse(url.path.endswith('.json'))
         global_sources, cn = sources['GLOBAL'], sources['CN']
-        self.assertEqual(cn, global_sources[9:11] + global_sources[2:9] + global_sources[1:2] + global_sources[11:] + global_sources[:1])
+        self.assertEqual(cn, global_sources[9:10] + global_sources[2:9] + global_sources[1:2] + global_sources[10:] + global_sources[:1])
+        readme = Path('README.md').read_text(encoding='utf-8')
+        self.assertIn('https://iqonlivers.netlify.app', readme)
+        self.assertIn('Netlify 镜像暂时停用', readme)
         self.assertEqual([urlsplit(x).netloc for x in global_sources[2:9]],
                          ['gh-proxy.org','ghproxy.net','edgeone.gh-proxy.org','ghfast.top','gh.catmak.name','wget.la','g.blfrp.cn'])
 

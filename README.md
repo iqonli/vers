@@ -36,8 +36,10 @@ main().catch(console.error);
 
 | 排序 | 请求顺序 |
 |---|---|
-| GLOBAL | GitHub Raw → Cloudflare Workers → GitHub 镜像 → Render → Netlify → Neocities → Nekoweb |
-| CN | Render → Netlify → GitHub 镜像 → Cloudflare Workers → Neocities → Nekoweb → GitHub Raw |
+| GLOBAL | GitHub Raw → Cloudflare Workers → GitHub 镜像 → Render → Neocities → Nekoweb |
+| CN | Render → GitHub 镜像 → Cloudflare Workers → Neocities → Nekoweb → GitHub Raw |
+
+Netlify 镜像暂时停用：[https://iqonlivers.netlify.app](https://iqonlivers.netlify.app)。由于本计费周期的 Credits 已用尽，Netlify 已暂停生产部署；现有已发布站点仍可访问，但不会随版本数据库更新。该地址已从 `GLOBAL`、`CN` 源列表中移除，也不再参与源检测。保留 `netlify.toml` 和站点地址，供日后恢复后重新启用。
 
 GitHub 镜像顺序：`gh-proxy.org`、`ghproxy.net`、`edgeone.gh-proxy.org`、`ghfast.top`、`gh.catmak.name`、`wget.la`、`g.blfrp.cn`。这是配置顺序，不保证各网络下的可用性或速度。
 
@@ -47,7 +49,7 @@ GitHub 镜像顺序：`gh-proxy.org`、`ghproxy.net`、`edgeone.gh-proxy.org`、
 
 [Build version database](https://github.com/iqonli/vers/actions/workflows/build-database.yml) 自动合并 `a/all.json`，更新字段 TXT 和分发配置，清理失效的字段及 App 目录；内容未变则不提交。生成成功后才触发 [Publish Nekoweb and Neocities](https://github.com/iqonli/vers/actions/workflows/publish-mirrors.yml)，通过 API 同步两个站点的 `/vers/`，清理该目录中的过期文件，保留站点主页。Secrets 使用 `NEKOWEB_API_KEY`、`NEOCITIES_API_KEY`。两个工作流也可手动运行。
 
-`all.json` 和字段 TXT 由工作流生成，无需手改。原合并文件 `vers.json` 已更名；今后 `a/vers.json` 只代表名为 `vers` 的 App。Render、Netlify 和 Workers 的发布目录统一为 `a/`；已有 Render 服务需应用 `render.yaml` 中的构建、发布目录及响应头设置。
+`all.json` 和字段 TXT 由工作流生成，无需手改。原合并文件 `vers.json` 已更名；今后 `a/vers.json` 只代表名为 `vers` 的 App。Render 和 Workers 的发布目录统一为 `a/`；已有 Render 服务需应用 `render.yaml` 中的构建、发布目录及响应头设置。
 
 [Check source connections](https://github.com/iqonli/vers/actions/workflows/check-sources.yml) 手动获取各源的 `all.json` 并校验格式，生成含延迟、HTTP 状态及网络错误原因的 `source-report.md` 构建产物。测量来自 Actions runner，不代表手机所在网络。
 
