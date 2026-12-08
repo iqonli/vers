@@ -22,6 +22,7 @@
 # by IQ Online Studio, github.com/iqonli/vers
 
 name: Build version database
+# Keep this workflow eligible to rebuild the restored database and publish mirrors.
 
 on:
   push:
