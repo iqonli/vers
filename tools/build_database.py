@@ -1,24 +1,3 @@
-# MIT License
-#
-# Copyright (c) 2026 IQ Online Studio
-#
-# Permission is hereby granted, free of charge, to any person obtaining a copy
-# of this software and associated documentation files (the "Software"), to deal
-# in the Software without restriction, including without limitation the rights
-# to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-# copies of the Software, and to permit persons to whom the Software is
-# furnished to do so, subject to the following conditions:
-#
-# The above copyright notice and this permission notice shall be included in all
-# copies or substantial portions of the Software.
-#
-# THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-# IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-# FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-# AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-# LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-# OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-# SOFTWARE.
 # by IQ Online Studio, github.com/iqonli/vers
 
 """Build all.json, field TXT files, and static-host configuration from a/*.json."""
@@ -70,11 +49,8 @@ def app_record(raw, app):
     return raw
 
 
-def config_header(root):
-    license_path = root / 'LICENSE'
-    if not license_path.is_file():
-        return ''
-    return '\n'.join('#' + (' ' + line if line else '') for line in license_path.read_text().rstrip().splitlines()) + '\n# by IQ Online Studio, github.com/iqonli/vers\n\n'
+def config_attribution():
+    return '# by IQ Online Studio, github.com/iqonli/vers\n\n'
 
 
 def json_text(value):
@@ -124,8 +100,8 @@ def build(root, check=False):
                 shutil.rmtree(directory)
     combined = {'schemaVer': 1, 'apps': {app:{k:v for k,v in record.items() if k!='schemaVer'} for app,record in apps.items()}}
     write_changed(data/'all.json', json_text(combined), check, changes)
-    write_changed(data/'_headers', config_header(root) + HEADERS, check, changes)
-    write_changed(root/'netlify.toml', config_header(root) + '[build]\n  publish = "a"\n  command = "python3 tools/build_database.py"\n', check, changes)
+    write_changed(data/'_headers', config_attribution() + HEADERS, check, changes)
+    write_changed(root/'netlify.toml', config_attribution() + '[build]\n  publish = "a"\n  command = "python3 tools/build_database.py"\n', check, changes)
     render = '''services:
   - type: web
     name: iqonlivers
@@ -143,7 +119,7 @@ def build(root, check=False):
         name: Access-Control-Allow-Headers
         value: Cache-Control, Pragma
 '''
-    write_changed(root/'render.yaml', config_header(root) + render, check, changes)
+    write_changed(root/'render.yaml', config_attribution() + render, check, changes)
     wrangler_path = root/'wrangler.jsonc'
     # Wrangler accepts JSON as JSONC; preserve unrelated deployment settings.
     wrangler = json.loads(wrangler_path.read_text(encoding='utf-8')) if wrangler_path.exists() else {'name':'iqonlivers','compatibility_date':'2026-12-08'}
