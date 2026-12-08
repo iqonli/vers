@@ -65,15 +65,15 @@ class RepositoryTests(unittest.TestCase):
             self.assertIn('THE SOFTWARE IS PROVIDED "AS IS"',head,name)
 
         def has_mit_header(path):
-            content = path.read_text(encoding='utf-8')
-            if content.startswith('#!/'):
-                content = content.split('\n',1)[1]
+            content = path.read_bytes()
+            if content.startswith(b'#!/'):
+                content = content.split(b'\n',1)[1]
             return content.startswith((
-                '# MIT License',
-                '/*\nMIT License',
-                '<!--\nMIT License',
-                '// MIT License',
-                '@rem MIT License',
+                b'# MIT License',
+                b'/*\nMIT License',
+                b'<!--\nMIT License',
+                b'// MIT License',
+                b'@rem MIT License',
             ))
 
         for root in ('tests','tools','.github'):
