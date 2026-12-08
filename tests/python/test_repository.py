@@ -67,11 +67,11 @@ class RepositoryTests(unittest.TestCase):
         def has_mit_header(path):
             content = path.read_text(encoding='utf-8')
             if content.startswith('#!/'):
-                content = content.split('\\n',1)[1]
+                content = content.split('\n',1)[1]
             return content.startswith((
                 '# MIT License',
-                '/*\\nMIT License',
-                '<!--\\nMIT License',
+                '/*\nMIT License',
+                '<!--\nMIT License',
                 '// MIT License',
                 '@rem MIT License',
             ))
