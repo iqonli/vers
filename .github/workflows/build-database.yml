@@ -12,6 +12,7 @@ on:
       - "lib/sources.json"
       - "tools/build_database.py"
       - "tools/static_worker.js"
+      - "tests/python/test_repository.py"
       - ".github/workflows/build-database.yml"
   workflow_dispatch:
 
@@ -37,6 +38,10 @@ jobs:
         run: python -m unittest discover -s tests/data -v
       - name: Generate database and distribution files
         run: python tools/build_database.py
+      - name: Verify repository data and license scope
+        env:
+          PYTHONPATH: lib/python
+        run: python -m unittest discover -s tests/python -p test_repository.py -v
       - name: Commit generated changes when needed
         run: |
           git add a/ netlify.toml render.yaml wrangler.jsonc
