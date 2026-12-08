@@ -14,10 +14,9 @@
       "app": "musiccardx",
       "name": "MusicCardX",
       "verName": "1.5.3",
-      "verDate": "2026-12-09T17:24:35+08:00",
+      "verDate": "2026-12-08T17:39:00+08:00",
       "urlWeb": "https://github.com/iqonli/MusicCardX",
-      "urlUpdate": "https://github.com/iqonli/MusicCardX/releases/tag/v1.5.3",
-      "note": "111\n111"
+      "urlUpdate": "https://github.com/iqonli/MusicCardX/releases/tag/v1.5.3"
     },
     "packout": {
       "app": "packout",
