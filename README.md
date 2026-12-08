@@ -53,6 +53,4 @@ GitHub 镜像顺序：`gh-proxy.org`、`ghproxy.net`、`edgeone.gh-proxy.org`、
 
 [Check source connections](https://github.com/iqonli/vers/actions/workflows/check-sources.yml) 手动获取各源的 `all.json` 并校验格式，生成含延迟、HTTP 状态及网络错误原因的 `source-report.md` 构建产物。测量来自 Actions runner，不代表手机所在网络。
 
-[Test source propagation](https://github.com/iqonli/vers/actions/workflows/source-propagation-test.yml) 在 Nekoweb 发布 job 成功后启动：每 60 秒独立发起一轮 GLOBAL 源测试，最多持续 15 分钟；每轮直接获取各源的 `ezcd.json` 和 `all.json` 响应正文，与唯一权威的 GitHub Raw 内容逐字节比较。所有可访问镜像返回的文件内容均一致时提前停止。每轮构建产物包含实际响应正文、HTTP 状态、响应长度、SHA-256 和比较结果，另有调度日志记录每轮启动时间。
-
 协议、接口及依赖见 [`standard.md`](standard.md)。自动化测试见 [Actions](https://github.com/iqonli/vers/actions)。
