@@ -41,18 +41,36 @@ class RepositoryTests(unittest.TestCase):
                          ['gh-proxy.org','ghproxy.net','edgeone.gh-proxy.org','ghfast.top','gh.catmak.name','wget.la','g.blfrp.cn'])
 
     def test_license_headers(self):
-        code = {'.py','.java','.cs','.kt','.kts','.go','.dart','.js','.cjs','.cpp','.hpp','.sh','.ps1','.cmd','.yml','.yaml','.csproj'}
-        names = subprocess.check_output(['git','ls-files','--cached','--others','--exclude-standard'],text=True).splitlines()
-        for name in names:
-            path = Path(name)
-            if not path.is_file() or not (name.startswith(('lib/','tests/','tools/','.github/'))):
-                continue
-            if path.suffix not in code and path.name != 'go.mod':
-                continue
-            head = path.read_text(encoding='utf-8')[:3000]
+        license_text = Path('LICENSE').read_text(encoding='utf-8')
+        self.assertIn('MIT License',license_text)
+        self.assertIn('Copyright (c) 2026 IQ Online Studio',license_text)
+
+        client_sources = (
+            'lib/cmd/vers.cmd',
+            'lib/cpp/vers.hpp',
+            'lib/csharp/Vers.cs',
+            'lib/dart/vers.dart',
+            'lib/go/vers.go',
+            'lib/java/VersClient.java',
+            'lib/javascript/vers.js',
+            'lib/kotlin/VersKotlinClient.kt',
+            'lib/powershell/vers.ps1',
+            'lib/python/vers.py',
+            'lib/shell/vers.sh',
+        )
+        for name in client_sources:
+            head = Path(name).read_text(encoding='utf-8')[:3000]
+            self.assertIn('MIT License',head,name)
             self.assertIn('Copyright (c) 2026 IQ Online Studio',head,name)
             self.assertIn('THE SOFTWARE IS PROVIDED "AS IS"',head,name)
-            self.assertIn('by IQ Online Studio, github.com/iqonli/vers',head,name)
+
+        for root in ('tests','tools','.github'):
+            for path in Path(root).rglob('*'):
+                if path.is_file():
+                    self.assertNotIn('MIT License',path.read_text(encoding='utf-8'),str(path))
+
+        for name in ('lib/go/go.mod','lib/go/vers_test.go','a/_headers','netlify.toml','render.yaml'):
+            self.assertNotIn('MIT License',Path(name).read_text(encoding='utf-8'),name)
 
     def test_published_data_and_text_fields(self):
         import sys
