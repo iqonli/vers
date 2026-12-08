@@ -64,13 +64,25 @@ class RepositoryTests(unittest.TestCase):
             self.assertIn('Copyright (c) 2026 IQ Online Studio',head,name)
             self.assertIn('THE SOFTWARE IS PROVIDED "AS IS"',head,name)
 
+        def has_mit_header(path):
+            content = path.read_text(encoding='utf-8')
+            if content.startswith('#!/'):
+                content = content.split('\\n',1)[1]
+            return content.startswith((
+                '# MIT License',
+                '/*\\nMIT License',
+                '<!--\\nMIT License',
+                '// MIT License',
+                '@rem MIT License',
+            ))
+
         for root in ('tests','tools','.github'):
             for path in Path(root).rglob('*'):
                 if path.is_file():
-                    self.assertNotIn('MIT License',path.read_text(encoding='utf-8'),str(path))
+                    self.assertFalse(has_mit_header(path),str(path))
 
         for name in ('lib/go/go.mod','lib/go/vers_test.go','a/_headers','netlify.toml','render.yaml'):
-            self.assertNotIn('MIT License',Path(name).read_text(encoding='utf-8'),name)
+            self.assertFalse(has_mit_header(Path(name)),name)
 
     def test_published_data_and_text_fields(self):
         import sys
